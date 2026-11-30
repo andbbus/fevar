@@ -42,8 +42,9 @@ estimate, in either direction.}
 \item{name}{What to call the groups in messages and plots: \code{"firm"}, or
 \code{c("firm", "firms")}.}
 
-\item{id}{Without \code{group}: column(s) or values that label the observations instead
-of their row numbers.}
+\item{id}{Without \code{group}: column(s) or values that label single observations,
+shown in printouts and plots instead of \verb{row N} (and, in \code{influence_table()},
+in the column \code{id_label}).}
 
 \item{missing_as_group}{Treat the rows with a missing group value as one group that
 can be refit.}

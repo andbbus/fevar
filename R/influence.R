@@ -123,8 +123,9 @@ refit_message <- function(k, seconds_each, what) {
 #'   far dropping the group moves the coefficient towards zero.
 #' @param name What to call the groups in messages and plots: `"firm"`, or
 #'   `c("firm", "firms")`.
-#' @param id Without `group`: column(s) or values that label the observations instead
-#'   of their row numbers.
+#' @param id Without `group`: column(s) or values that label single observations,
+#'   shown in printouts and plots instead of `row N` (and, in `influence_table()`,
+#'   in the column `id_label`).
 #' @param missing_as_group Treat the rows with a missing group value as one group that
 #'   can be refit.
 #' @return A data frame sorted by influence, refit rows first: `group` and `n` (or
