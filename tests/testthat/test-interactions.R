@@ -67,21 +67,6 @@ test_that("generated code, compare and export work with interactions", {
   expect_equal(export_table(f)$x1_x_treat, d$x1[f$rows] * d$treat[f$rows])
 })
 
-test_that("the sidebar builder adds interactions and main effects", {
-  shiny::testServer(app_server, {
-    session$setInputs(`data-source` = "demo", `data-demo` = "base_did")
-    session$setInputs(`spec-x` = "x1", `spec-y` = "y", `spec-controls` = character(), `spec-fe` = c("id", "period"))
-    session$setInputs(`spec-int_vars` = c("treat", "post"), `spec-int_target` = "x", `spec-int_main` = TRUE, `spec-int_add` = 1)
-    # (testServer does not echo updateSelectizeInput back, so set what the browser would send)
-    session$setInputs(`spec-x` = c("x1", "treat:post"), `spec-controls` = c("treat", "post"),
-                      `spec-unit` = "", `spec-time` = "", `spec-cluster` = "", `spec-weights` = "",
-                      `spec-drop_singletons` = TRUE, `spec-run` = 1)
-    expect_equal(fit()$spec$x, c("x1", "treat_x_post"))
-    session$setInputs(`fwl-x` = "treat_x_post", `fwl-display` = "points", `fwl-nbins` = 20, `fwl-means` = TRUE, `fwl-color` = FALSE)
-    expect_no_error(output[["fwl-plot"]])
-  })
-})
-
 test_that("the same interaction reuses its column; an unrelated column is never overwritten", {
   d <- base_did()
   p1 <- prepare_spec(d, fe_spec(x = "x1:treat"))

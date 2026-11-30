@@ -1,5 +1,4 @@
 # Hand-written (no roxygen2 on this machine).
-import(shiny)
 import(ggplot2)
 importFrom(data.table, ":=", ".N", ".SD", ".GRP", data.table, as.data.table, setorder)
 importFrom(stats, as.formula, coef, resid, quantile, setNames, sd, complete.cases)
@@ -17,7 +16,6 @@ export(plot_raw_vs_resid, plot_decomp, plot_shapley, plot_fwl, plot_lorenz,
        plot_weight_by_group, plot_heatmap, plot_compare, plot_compare_density,
        plot_drop_path, plot_negative_weights)
 export(r_code, export_table)
-export(run_app, app_ui, app_server)
 export(fevar, influence_table, plot_influence, drop_influential, plot_drops, latex_drops)
 S3method(print, fevar_fit)
 S3method(print, fevar_spec)

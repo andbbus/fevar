@@ -43,15 +43,7 @@ test_that("blocked paths come from a file, an option and a variable, combined; b
   expect_equal(blocked_paths(), character())
 })
 
-test_that("run_app() says which paths are blocked, or that none are", {
-  local_blocked()
-  testthat::local_mocked_bindings(runApp = function(...) invisible(NULL), .package = "shiny")
-  expect_message(run_app(), "Blocked paths.*/blocked/share")
-  withr::local_options(fevar.blocked_paths = NULL)
-  expect_message(run_app(), "No blocked paths")
-})
-
-test_that("generated R code reproduces the app's numbers", {
+test_that("generated R code reproduces the fit's numbers", {
   d <- small_panel()
   s <- fe_spec(x = "x", y = "y", controls = "z", fe = c("a", "b"))
   f <- fe_fit(d, s)

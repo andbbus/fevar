@@ -153,37 +153,3 @@ clean_data <- function(df) {
   attr(out, "var_labels") <- labs
   out
 }
-
-# File types read_data() understands.
-DATA_EXT <- c("csv", "tsv", "txt", "dta", "sav", "por", "sas7bdat", "xlsx", "xls", "parquet", "feather", "arrow", "rds")
-
-#' Folders and readable data files in a folder on the machine running the app.
-#' Blocked folders (blocked_paths()) are refused, and blocked entries hidden, by
-#' string before any lookup.
-list_dir <- function(dir, max_entries = 2000) {
-  roots <- blocked_paths()
-  d <- clean_path(dir)
-  if (is_blocked(d, roots)) stop("This folder is blocked (see blocked_paths()) and is not browsable.", call. = FALSE)
-  if (!dir.exists(d)) stop("Folder not found: ", d, call. = FALSE)
-  names <- list.files(d, all.files = FALSE, no.. = TRUE)
-  full <- if (d == "/") paste0("/", names) else paste0(d, "/", names)
-  keep <- !vapply(full, is_blocked, logical(1), roots = roots)
-  names <- names[keep]
-  full <- full[keep]
-  is_dir <- dir.exists(full)
-  ext <- tolower(tools::file_ext(names))
-  ok <- is_dir | ext %in% DATA_EXT
-  out <- data.frame(name = names[ok], path = full[ok], is_dir = is_dir[ok], stringsAsFactors = FALSE)
-  out$size <- ifelse(out$is_dir, NA_real_, file.size(out$path))
-  out <- out[order(!out$is_dir, tolower(out$name)), ]
-  utils::head(out, max_entries)
-}
-
-human_size <- function(b) {
-  u <- c("B", "KB", "MB", "GB", "TB")
-  vapply(b, function(x) {
-    if (is.na(x)) return("")
-    i <- max(1, min(5, floor(log(max(x, 1), 1024)) + 1))
-    paste0(formatC(x / 1024^(i - 1), format = "f", digits = if (i == 1) 0 else 1), " ", u[i])
-  }, character(1), USE.NAMES = FALSE)
-}

@@ -1,4 +1,4 @@
-# Plots (ggplot2; the app converts them with plotly for hover) ----------------------
+# Plots (ggplot2; the `text` aesthetic is hover text for plotly::ggplotly(p, tooltip = "text")) --
 #
 # Palette: reference categorical slots 1-3 (validated all-pairs, light mode),
 # one-hue blue ramp for magnitudes, blue <-> red with a gray midpoint for signs.
@@ -27,7 +27,7 @@ theme_fevar <- function(base_size = 12) {
     )
 }
 
-# Layers carrying the plotly-only `text` aesthetic: silence ggplot's warning.
+# Layers carrying the `text` aesthetic (hover text for plotly::ggplotly()): silence ggplot's warning.
 q <- function(layer) suppressWarnings(layer)
 
 pct <- function(v, acc = 0.1) paste0(formatC(100 * v, format = "f", digits = if (acc < 1) 1 else 0), "%")

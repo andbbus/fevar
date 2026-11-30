@@ -89,6 +89,7 @@ is_binary01 <- function(v) {
 }
 
 fmt_num <- function(v, digits = 3) formatC(v, digits = digits, format = "fg", flag = "#")
+fmt_int <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
 
 # Residuals of `lhs` on `rhs` + `fe`. When every RHS term is collinear with the FE,
 # fixest returns a void model without residuals; the residuals then equal those

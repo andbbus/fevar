@@ -1,145 +1,32 @@
-# fevar: FE variation viewer
+# fevar: the variation left after fixed effects
 
-See what variation is left to identify a coefficient once you add fixed effects.
-Load a dataset, choose the variables of interest (x), an optional outcome (y),
-controls and any fixest fixed-effects specification, and the app shows:
+See what variation is left to identify a coefficient once you add fixed effects, who
+carries it, and whether the estimate survives without its most influential groups.
+fevar works on a `fixest` model from your own script (`feols()`, `fepois()`, `feglm()`), or
+on a dataset with a fixed-effects specification. Results are data frames, `ggplot2` plots,
+models for `fixest::etable()` and LaTeX tables.
 
-| Tab | What it answers |
+| Question | Functions |
 |---|---|
-| **Overview** | Estimation sample (missing values, singletons), regression, number of FE groups that have variation in x, warnings. |
-| **Variation left** | For every variable: SD and share of variance before / after the FE, and the *identifying* share for x (after FE + controls + other x). Histograms raw vs residualized. Step-by-step decomposition by FE term, or an order-free Shapley split. |
-| **FWL plot** | ỹ against x̃ (Frisch–Waugh–Lovell). Its slope is the regression coefficient. Points or binned means; hover shows unit/time. |
-| **Where it lives** | Identifying weights w = x̃²/Σx̃²: effective N, how few observations hold 50% / 90% of the weight, weight by any group or FE term, unit × time grid, who identifies the coefficient (nominal vs implicit means, switchers vs non-switchers), negative weights for a binary treatment, and a drop-and-refit test of how many observations really contribute. |
-| **Compare specs** | Several FE / control sets side by side on a common sample: share left, effective N, coefficient and CI, distribution of x̃. |
-| **Export** | CSV of residuals and weights (one row per observation), and fixest code that reproduces every number. |
+| How much variation in x survives the fixed effects? | `fevar()`, `variance_table()`, `sequential_decomp()`, `shapley_decomp()`, `plot_raw_vs_resid()`, `plot_decomp()`, `plot_shapley()` |
+| Which observations identify the coefficient? | `id_weights()`, `weight_summary()`, `lorenz_curve()`, `plot_lorenz()`, `plot_fwl()`, `plot_heatmap()` |
+| Which groups, and whom does the estimate speak for? | `weight_by_group()`, `plot_weight_by_group()`, `switcher_table()`, `balance_table()`, `negative_weight_share()`, `plot_negative_weights()` |
+| Does it survive dropping the most influential groups? | `influence_table()`, `plot_influence()`, `drop_influential()`, `plot_drops()`, `latex_drops()`, `contrib_threshold()`, `plot_drop_path()` |
+| How does it change across specifications? | `compare_specs()`, `plot_compare()`, `plot_compare_density()` |
+| Reproduce or export | `r_code()` (fixest code for every number), `export_table()` (residuals and weights per observation) |
 
-## Run it
+## Install
 
-The package is installed in `~/R/library`. On the VM:
-
-```sh
-Rscript -e 'fevar::run_app()'          # listens on 127.0.0.1:8765 only
+```r
+# install.packages("remotes")
+remotes::install_github("andbbus/fevar")
 ```
 
-Then open it from your laptop through a port forward:
-
-```sh
-ssh -L 8765:127.0.0.1:8765 <you>@<vm>   # then browse http://localhost:8765
-```
-
-(or in VS Code Remote: *Ports → Forward a Port → 8765*). The app never listens on
-other interfaces.
-
-**Which files you see.** *Data → File on the VM* browses and reads files on the VM
-(starts in your home folder; `run_app(start_dir = "/some/folder")` changes that; you can
-also paste a folder or file path and click Go). *Upload from this computer* uses the
-browser's file picker, so it shows the files of the machine your browser runs on
-(e.g. your Mac) and sends the file to the VM (up to 2 GB). Blocked paths (below) are
-refused and hidden from the browser.
-
-**Blocked paths.** Folders fevar must never list, read or write, such as a share with
-confidential data. The package names none; each machine sets its own, in any of:
-
-* the file `blocked_paths` in `tools::R_user_dir("fevar", "config")` (on Linux
-  `~/.config/R/fevar/blocked_paths`): one path per line, `#` for comments;
-* the option `fevar.blocked_paths` (a character vector), e.g. in `~/.Rprofile`;
-* the environment variable `FEVAR_BLOCKED_PATHS`, paths separated by `:`.
-
-The three are combined: any of them can add a path, none can remove one. Paths must be
-absolute or start with `~`. A blocked folder and everything inside it are refused by the
-file browser, `read_data()` and `latex_drops(file = )`, and checked as text before any file
-is touched. A config file that cannot be read, or holds a relative path, stops with an
-error instead of blocking nothing. `blocked_paths()` shows the list in force, and
-`run_app()` prints it at startup.
-
-After editing the code: `R CMD INSTALL -l ~/R/library ~/projects/fe-variation-viewer`,
-or develop with `pkgload::load_all("~/projects/fe-variation-viewer"); run_app()`.
-
-Formats: csv/tsv/txt, Stata .dta, SPSS .sav/.por, SAS .sas7bdat, Excel, parquet/feather, rds.
-Labelled Stata/SPSS values become plain numbers (so a labelled 0/1 treatment stays
-usable); variable labels are shown next to the names. Dates and other numbers with a
-class (zoo `yearmon`, `difftime`) become plain numbers (a `yearmon` is year + (month − 1)/12):
-fixest would otherwise convert them to text on every fit, which takes tens of seconds
-on a million rows. In csv and Excel files, text columns that hold only numbers become
-numeric; `.` (Stata's missing in an exported csv), `NA`, `N/A` and empty cells are missing.
-Semicolon-separated files with decimal commas are read by `fread` as usual.
-
-**Which columns you can pick.** *Variables of interest (x)*, outcome and weights list
-the numeric columns only; the note under x says how many of the file's columns that is.
-Text and factor columns can be fixed effects, controls (as dummies) or groups. The lists
-show a few rows at a time: scroll, or type part of a name to search.
-
-**Stale results.** The tabs show the results of the last **Run**. If you change the
-sidebar, the Overview says so; if you load other data, the tabs are cleared until you
-run again.
-
-## Fixed effects syntax
-
-Anything fixest accepts, typed into the *Fixed effects* box:
-`hh`, `year`, `village^year` (interacted), `hh[year]` (household-specific slope),
-or several separated by `+`. Controls accept fixest terms too (e.g. `i(year)`).
-
-## Interactions
-
-Variables of interest and controls can be interactions, not only variables in levels.
-
-* Type `a:b` (or `a:b:c`) in **Variables of interest** or **Controls**, or use the
-  **Interactions** builder in the sidebar: pick 2–3 variables, choose *variable of
-  interest*, *control* or *fixed effect* (`a^b`), and optionally add the main effects
-  as controls.
-* An interaction of interest becomes its own column (`treat_x_post`, shown as
-  "treat × post") and gets everything a plain variable gets: share of variance left,
-  identifying weights, FWL plot, switchers, comparison across specifications. Its
-  identifying variation is what is left after the FE, the controls (e.g. the main
-  effects) and the other variables of interest.
-* With a categorical part (e.g. `fert:region`) there is one term per category
-  (`fert_x_region_R2`, …). When the main effect (`fert`) is also in the model, the first
-  category is the reference and is left out, exactly as `i(region, fert, ref = "R1")`
-  in fixest. Write `a:i.code` to treat a numeric code as categorical and `a:c.z` to
-  force a numeric part. At most one categorical part and 30 categories per interaction.
-* Controls written `a:b` are passed to fixest as they are.
-
-## Definitions
-
-Notation: x is a variable of interest, W the controls, F the fixed effects, ω the
-optional regression weights.
-
-* **Estimation sample.** Rows complete on every variable used (and with positive
-  weight), then singletons removed repeatedly (fixest `fixef.rm = "singletons"`). Every
-  number uses this one sample.
-* **Share of variance left (FE only)** = Σω ẋ² / Σω (x − x̄)², with ẋ = x residualized
-  on F alone. It equals 1 − R² of x on the FE.
-* **Identifying variation**: x̃ = x residualized on F, W and the other variables of
-  interest. By FWL, β = Σω x̃ ỹ / Σω x̃². A variable with no x̃ left is flagged
-  *fully absorbed*, not dropped.
-* **Effect of a one-SD change.** β × SD(x), β × SD(ẋ) and β × SD(x̃). Mummolo & Peterson
-  (2018) argue that the within SD is the realistic scale for interpreting β.
-* **Identifying weights** w_i = ω_i x̃_i² / Σ ω_j x̃_j² (sum to 1). β is the
-  w-weighted average of the slopes ỹ_i / x̃_i (Aronow & Samii 2016; the same as ididvar's
-  weights). **Effective N** = 1/Σw², and **largest weight** = max w (Halkiewicz 2026).
-* **Groups with variation (switchers)**: for each FE term, the groups in which x is
-  not fully explained by that term (x not constant within the group; for `id[t]`, not a
-  straight line in t). Miller, Shenhav & Grosz (2023) call the selection this creates
-  "selection into identification".
-* **Implicit sample**: the means of other variables under w, compared with the plain
-  sample means. Large differences mean the coefficient speaks for a different
-  population than the sample.
-* **Negative weights** (binary x): treated observations with x̃ < 0 enter β with a
-  negative weight (Jakiela 2021). In staggered TWFE these are typically long-treated cells.
-* **Contributing sample**: observations are dropped in increasing order of weight and
-  the model is refit, to find the largest set whose removal moves β and its SE by less
-  than the tolerance (default 5%, as in ididvar). This is a grid search followed by
-  bisection; the path need not be monotone, so the result is approximate.
-* **Step-by-step decomposition**: share left as FE terms are added in the chosen order.
-  The order changes the steps but not the end point. The **Shapley split** averages over
-  all orders (up to 6 blocks, 2^k fits).
+After reinstalling, restart R: a session where fevar is already loaded keeps the old
+version. From a clone of the repository, `R CMD INSTALL .` installs it and
+`pkgload::load_all()` loads it for development.
 
 ## Use with a model from your script
-
-`library(fevar)` works in any R session on the VM (`~/R/library` is on the library
-path through `R_LIBS_USER` in `~/.Renviron`). After reinstalling the package, restart R
-(in Positron, the restart button at the top of the Console): a session where fevar is
-already loaded keeps the old version.
 
 ```r
 library(fixest)
@@ -280,11 +167,14 @@ are LaTeX as you write them (`$\beta$` works; a literal `_` or `%` needs a backs
 from the data and the model are escaped. The file is overwritten if it exists. Paths in a
 blocked folder are refused.
 
-## Use from R with a dataset
+## Use with a dataset
+
+Without a model, describe the specification with `fe_spec()` and fit it with `fe_fit()`.
+The result works with every function above.
 
 ```r
 library(fevar)
-d <- demo_data("sim_concentrated")
+d <- demo_data("sim_concentrated")      # or read_data("panel.dta"); demo_choices() lists the demos
 s <- fe_spec(x = "fert", y = "yield", controls = "rain", fe = c("hh", "year"), unit = "hh", time = "year")
 f <- fe_fit(d, s)
 variance_table(f); weight_summary(f, "fert"); switcher_table(f, "fert")
@@ -294,10 +184,93 @@ compare_specs(d, list(year = fe_spec(x = "fert", y = "yield", fe = "year"), twfe
 cat(r_code(s, "d"))
 ```
 
+**Fixed effects.** `fe =` takes anything fixest accepts: `"id"`, `"year"`, `"region^year"`
+(interacted), `"id[year]"` (a slope for each id), or several in a vector or separated by `+`.
+Controls accept fixest terms too (e.g. `"i(year)"`). `unit =` and `time =` are optional
+panel ids, used only by `plot_heatmap()` and `plot_negative_weights()`.
+
+**Interactions.** Variables of interest and controls can be interactions, not only
+variables in levels.
+* Write `a:b` (or `a:b:c`) in `x =` or `controls =`.
+* An interaction of interest becomes its own column (`treat_x_post`, shown as
+  "treat × post") and gets everything a plain variable gets: share of variance left,
+  identifying weights, FWL plot, switchers, comparison across specifications. Its
+  identifying variation is what is left after the FE, the controls (e.g. the main
+  effects) and the other variables of interest.
+* With a categorical part (e.g. `fert:region`) there is one term per category
+  (`fert_x_region_R2`, …). When the main effect (`fert`) is also in the model, the first
+  category is the reference and is left out, exactly as `i(region, fert, ref = "R1")`
+  in fixest. Write `a:i.code` to treat a numeric code as categorical and `a:c.z` to
+  force a numeric part. At most one categorical part and 30 categories per interaction.
+* Controls written `a:b` are passed to fixest as they are.
+
+**Reading files.** `read_data()` reads csv/tsv/txt, Stata .dta, SPSS .sav/.por, SAS
+.sas7bdat, Excel, parquet/feather (with `arrow`) and rds. Labelled Stata/SPSS values become
+plain numbers (so a labelled 0/1 treatment stays usable); variable labels are kept in
+`attr(d, "var_labels")`. Dates and other numbers with a class (zoo `yearmon`, `difftime`)
+become plain numbers (a `yearmon` is year + (month − 1)/12): fixest would otherwise convert
+them to text on every fit, which takes tens of seconds on a million rows. In csv and Excel
+files, text columns that hold only numbers become numeric; `.` (Stata's missing in an
+exported csv), `NA`, `N/A` and empty cells are missing. Semicolon-separated files with
+decimal commas are read by `fread` as usual.
+
+## Blocked paths
+
+Folders fevar must never read or write, such as a share with confidential data. The
+package names none; each machine sets its own, in any of:
+
+* the file `blocked_paths` in `tools::R_user_dir("fevar", "config")` (on Linux
+  `~/.config/R/fevar/blocked_paths`): one path per line, `#` for comments;
+* the option `fevar.blocked_paths` (a character vector), e.g. in `~/.Rprofile`;
+* the environment variable `FEVAR_BLOCKED_PATHS`, paths separated by `:`.
+
+The three are combined: any of them can add a path, none can remove one. Paths must be
+absolute or start with `~`. A blocked folder and everything inside it are refused by
+`read_data()` and `latex_drops(file = )`, checked as text before any file is touched. A
+config file that cannot be read, or holds a relative path, stops with an error instead of
+blocking nothing. `blocked_paths()` shows the list in force.
+
+## Definitions
+
+Notation: x is a variable of interest, W the controls, F the fixed effects, ω the
+optional regression weights.
+
+* **Estimation sample.** Rows complete on every variable used (and with positive
+  weight), then singletons removed repeatedly (fixest `fixef.rm = "singletons"`). Every
+  number uses this one sample.
+* **Share of variance left (FE only)** = Σω ẋ² / Σω (x − x̄)², with ẋ = x residualized
+  on F alone. It equals 1 − R² of x on the FE.
+* **Identifying variation**: x̃ = x residualized on F, W and the other variables of
+  interest. By FWL, β = Σω x̃ ỹ / Σω x̃². A variable with no x̃ left is flagged
+  *fully absorbed*, not dropped.
+* **Effect of a one-SD change.** β × SD(x), β × SD(ẋ) and β × SD(x̃). Mummolo & Peterson
+  (2018) argue that the within SD is the realistic scale for interpreting β.
+* **Identifying weights** w_i = ω_i x̃_i² / Σ ω_j x̃_j² (sum to 1). β is the
+  w-weighted average of the slopes ỹ_i / x̃_i (Aronow & Samii 2016; the same as ididvar's
+  weights). **Effective N** = 1/Σw², and **largest weight** = max w (Halkiewicz 2026).
+* **Groups with variation (switchers)**: for each FE term, the groups in which x is
+  not fully explained by that term (x not constant within the group; for `id[t]`, not a
+  straight line in t). Miller, Shenhav & Grosz (2023) call the selection this creates
+  "selection into identification".
+* **Implicit sample**: the means of other variables under w, compared with the plain
+  sample means. Large differences mean the coefficient speaks for a different
+  population than the sample.
+* **Negative weights** (binary x): treated observations with x̃ < 0 enter β with a
+  negative weight (Jakiela 2021). In staggered TWFE these are typically long-treated cells.
+* **Contributing sample**: observations are dropped in increasing order of weight and
+  the model is refit, to find the largest set whose removal moves β and its SE by less
+  than the tolerance (default 5%, as in ididvar). This is a grid search followed by
+  bisection; the path need not be monotone, so the result is approximate.
+* **Step-by-step decomposition**: share left as FE terms are added in the chosen order.
+  The order changes the steps but not the end point. The **Shapley split** averages over
+  all orders (up to 6 blocks, 2^k fits).
+
 ## Tests
 
+From the package folder:
+
 ```sh
-Rscript -e 'pkgload::load_all("~/projects/fe-variation-viewer"); testthat::test_dir("~/projects/fe-variation-viewer/tests/testthat")'
+Rscript -e 'testthat::test_local()'
 ```
 
 The tests check:
@@ -317,19 +290,18 @@ The tests check:
   `feols()` without that group or observation;
 * on trade-style data (exporter × product × year), that every way of writing `group` gives the
   same groups, that what is not one grouping is refused, that missing group values are never
-  refit or dropped unless asked, and the wording of printouts, plots and LaTeX tables;
-* the whole app through `shiny::testServer`.
+  refit or dropped unless asked, and the wording of printouts, plots and LaTeX tables.
 
 ## Related tools (Nov 2026)
 
-| Tool | What it does | What's missing |
-|---|---|---|
-| [fwlplot](https://cran.r-project.org/package=fwlplot) | Residualized scatter with fixest | Code only, one plot |
-| [ididvar](https://vincentbagilet.github.io/ididvar/) | Identifying-variation weights, effective sample, drop-and-refit | Code only, v0.0.2 |
-| [regweight](https://github.com/ddimmery/regweight) | Aronow–Samii implicit weights | Code only, not FE-specific |
-| [panelView](https://cran.r-project.org/package=panelView) | Treatment / missingness plots of panels | Raw data, not residualized |
-| [panelcert](https://github.com/profsms/panelcert) | Leverage concentration, exact tests | Text reports only |
-| [ExPanD](https://cran.r-project.org/package=ExPanDaR) | Shiny panel explorer with FE regressions | No residualized variation |
+| Tool | What it does |
+|---|---|
+| [fwlplot](https://cran.r-project.org/package=fwlplot) | Residualized scatter with fixest |
+| [ididvar](https://vincentbagilet.github.io/ididvar/) | Identifying-variation weights, effective sample, drop-and-refit |
+| [regweight](https://github.com/ddimmery/regweight) | Aronow–Samii implicit weights |
+| [panelView](https://cran.r-project.org/package=panelView) | Treatment / missingness plots of panels |
+| [panelcert](https://github.com/profsms/panelcert) | Leverage concentration, exact tests |
+| [ExPanD](https://cran.r-project.org/package=ExPanDaR) | Shiny panel explorer with FE regressions |
 
 References: Aronow & Samii (2016, AJPS); Mummolo & Peterson (2018, PSRM); Miller,
 Shenhav & Grosz (2023, JHR); Jakiela (2021, arXiv 2103.13229); Breuer & deHaan (2024,
