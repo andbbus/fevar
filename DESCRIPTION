@@ -1,0 +1,31 @@
+Package: fevar
+Title: See the Identifying Variation Left After Fixed Effects
+Version: 0.1.0
+Authors@R: person("Andrea", "Busolo", email = "andrea.busolo@edu.unifi.it", role = c("aut", "cre"))
+Description: Load a dataset, choose an outcome, variables of interest, controls
+    and a fixed-effects specification, and see how much variation survives the
+    fixed effects, which observations and groups carry the identifying variation,
+    and how this changes across specifications. Built on 'fixest'; ships a local
+    'shiny' app.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports:
+    bslib,
+    data.table,
+    DT,
+    fixest,
+    ggplot2,
+    haven,
+    plotly,
+    readxl,
+    rlang,
+    shiny,
+    stats,
+    utils,
+    withr
+Suggests:
+    arrow,
+    fwlplot,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

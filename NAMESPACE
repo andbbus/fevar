@@ -1,0 +1,26 @@
+# Hand-written (no roxygen2 on this machine).
+import(shiny)
+import(ggplot2)
+importFrom(data.table, ":=", ".N", ".SD", ".GRP", data.table, as.data.table, setorder)
+importFrom(stats, as.formula, coef, resid, quantile, setNames, sd, complete.cases)
+importFrom(utils, head, write.csv)
+
+export(read_data, demo_data, demo_choices, refuse_blocked_path, blocked_paths)
+export(fe_spec, parse_fe_terms, spec_label)
+export(estimation_sample, fe_fit, fwl_slope)
+export(variance_table, sequential_decomp, shapley_decomp)
+export(id_weights, weight_summary, lorenz_curve, weight_by_group, balance_table)
+export(switcher_table, negative_weight_share)
+export(contrib_threshold)
+export(compare_specs)
+export(plot_raw_vs_resid, plot_decomp, plot_shapley, plot_fwl, plot_lorenz,
+       plot_weight_by_group, plot_heatmap, plot_compare, plot_compare_density,
+       plot_drop_path, plot_negative_weights)
+export(r_code, export_table)
+export(run_app, app_ui, app_server)
+export(fevar, influence_table, plot_influence, drop_influential, plot_drops, latex_drops)
+S3method(print, fevar_fit)
+S3method(print, fevar_spec)
+S3method(print, fevar_drops)
+S3method(plot, fevar_drops)
+S3method(print, fevar_latex)
