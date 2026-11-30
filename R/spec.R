@@ -1,7 +1,6 @@
 # Specification object ---------------------------------------------------------
 
-#' Split FE input into fixest terms: c("id + year", "region^year") ->
-#' c("id", "year", "region^year").
+#' @rdname fe_spec
 parse_fe_terms <- function(fe) {
   if (is.null(fe) || !length(fe)) return(character())
   out <- unlist(lapply(fe, function(s) strsplit(s, "+", fixed = TRUE)[[1]]))
@@ -9,14 +8,31 @@ parse_fe_terms <- function(fe) {
   unique(out[nzchar(out)])
 }
 
-#' Define what to analyse.
-#' @param x variables of interest (numeric; their identifying variation is shown)
-#' @param y optional outcome
-#' @param controls control terms (column names or fixest RHS terms such as i(year))
-#' @param fe fixed-effect terms in fixest syntax ("id", "region^year", "id[year]")
-#' @param weights optional regression-weight column
-#' @param cluster optional cluster column for standard errors
-#' @param unit,time optional panel ids (used only for the unit-by-time views)
+#' Describe a specification for fe_fit()
+#'
+#' Names the variables of interest, the outcome, the controls and the fixed effects,
+#' in fixest syntax.
+#'
+#' @param x Variables of interest (numeric columns). `"a:b"` makes an interaction.
+#' @param y Outcome column. Optional; needed for coefficients, FWL plots and refits.
+#' @param controls Control columns or fixest terms, e.g. `"i(year)"`.
+#' @param fe Fixed-effect terms: `"id"`, `"region^year"` (interacted), `"id[year]"`
+#'   (a slope for each id); a vector, or one string with `+`.
+#' @param weights Regression-weight column. Optional.
+#' @param cluster Column to cluster the standard errors by. Default:
+#'   heteroskedasticity-robust.
+#' @param unit,time Optional panel id columns, used by [plot_heatmap()] and
+#'   [plot_negative_weights()].
+#' @param label Name of the specification. Default: built from the fixed effects and
+#'   controls.
+#' @param spec A specification (for `spec_label()`).
+#' @return `fe_spec()`: a `fevar_spec` object. `parse_fe_terms()`: the fixed-effect
+#'   terms, one per element. `spec_label()`: the default label.
+#' @seealso [fe_fit()], [compare_specs()], [r_code()]
+#' @examples
+#' s <- fe_spec(x = "fert", y = "yield", controls = "rain", fe = "hh + year")
+#' s
+#' parse_fe_terms("hh + region^year")
 fe_spec <- function(x, y = NULL, controls = character(), fe = character(), weights = NULL,
                     cluster = NULL, unit = NULL, time = NULL, label = NULL) {
   nz <- function(v) if (is.null(v) || !length(v) || identical(v, "")) NULL else v
@@ -35,13 +51,15 @@ fe_spec <- function(x, y = NULL, controls = character(), fe = character(), weigh
   spec
 }
 
-#' Short human-readable label of a spec.
+#' @rdname fe_spec
 spec_label <- function(spec) {
   fe <- if (length(spec$fe)) paste(spec$fe, collapse = " + ") else "no FE"
   ctrl <- if (length(spec$controls)) paste0(" | controls: ", paste(spec$controls, collapse = ", ")) else ""
   paste0("FE: ", fe, ctrl)
 }
 
+#' @rdname fevar-methods
+#' @method print fevar_spec
 print.fevar_spec <- function(x, ...) {
   cat("<fevar spec>", x$label, "\n")
   cat("  x:", paste(x$x, collapse = ", "), if (!is.null(x$y)) paste(" | y:", x$y), "\n")

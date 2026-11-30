@@ -6,46 +6,49 @@
 
 DROP_STATS <- c("se", "ci", "p", "change_se", "obs_dropped", "n")
 
-#' LaTeX table of one or more drop_influential() results.
+#' LaTeX table of drop_influential() results
 #'
-#' @param ... results of drop_influential(). Several go in one table: as panels
-#'   (layout "rows") or column blocks ("columns"); their argument names, if given,
-#'   name the panels: latex_drops(Observations = dr1, Firms = dr2).
-#' @param file path of the .tex file to write (overwritten if it exists). NULL:
-#'   return the LaTeX, which prints in the console.
-#' @param title the table's title, set with \\caption{} above the table. NULL: a
-#'   default title; FALSE: none.
-#' @param caption the text under the table (its notes). NULL: a default note that
-#'   says how the drops were chosen, the standard errors and the interval level.
-#'   Your own text replaces it; with auto_note = TRUE the default follows yours.
-#'   FALSE: no note.
-#' @param label \\label{} for cross-references, e.g. "tab:drops".
-#' @param layout "rows": one row per step (best for many steps); "columns": one
-#'   column per step, like a regression table, standard errors in parentheses and
-#'   intervals in brackets under the estimate. With intervals, about 4 to 5 columns
-#'   fit a page: for more steps use "rows", leave "ci" out of `stats`, or set a
-#'   smaller font_size.
-#' @param stats what to show besides the estimate, any of "se", "ci", "p",
-#'   "change_se" (change from the full sample, in full-sample SEs), "obs_dropped"
-#'   (observations dropped so far), "n".
-#' @param coef_label name of the coefficient in the table (LaTeX), e.g.
-#'   "Minimum wage". Default: its name in the model, escaped.
-#' @param dropped_labels names for what each step dropped (LaTeX), e.g. firm names
-#'   instead of row numbers (or use id = in drop_influential()): a character vector of length k, or a list of them
-#'   with several results. Default: "row 835", "product P3", "exporter E1, year 2016".
-#' @param level confidence level of the intervals.
-#' @param digits decimals of the estimates, SEs and intervals.
-#' @param stars FALSE, TRUE (* p < 0.1, ** p < 0.05, *** p < 0.01) or three
+#' Writes the steps of one or more [drop_influential()] results as a booktabs table
+#' with notes, for `\input{}` in a paper. It needs
+#' `\usepackage{booktabs, threeparttable}`. The numbers are those of [plot_drops()]
+#' and `fixest::etable(dr$models)`.
+#'
+#' @param ... One or more results of [drop_influential()] (up to 4). Several become
+#'   panels (or column blocks), named by their argument names:
+#'   `latex_drops(Observations = dr1, Firms = dr2)`.
+#' @param file Path of the `.tex` file to write; an existing file is overwritten.
+#'   `NULL`: return the code, which prints in the console. Paths in a blocked folder
+#'   ([blocked_paths()]) are refused.
+#' @param title Title above the table. `NULL`: a default; `FALSE`: none.
+#' @param caption Note under the table. `NULL`: a default that says how the drops were
+#'   chosen, the standard errors and the interval level. Your text replaces it.
+#'   `FALSE`: none.
+#' @param label LaTeX label for cross-references, e.g. `"tab:drops"`.
+#' @param layout `"rows"`: one row per step; `"columns"`: one column per step, like a
+#'   regression table.
+#' @param stats What to show besides the coefficient: any of `"se"`, `"ci"`, `"p"`,
+#'   `"change_se"`, `"obs_dropped"`, `"n"`.
+#' @param coef_label Name of the coefficient in the table. Default: its name in the
+#'   model.
+#' @param dropped_labels Names for what each step dropped: a vector with one name per
+#'   step, or a list of them for several results.
+#' @param auto_note With your own `caption`, add the default note after it.
+#' @param level Confidence level of the intervals.
+#' @param digits Decimals of the numbers.
+#' @param stars `FALSE`, `TRUE` (one to three stars at p < 0.1, 0.05, 0.01), or three
 #'   decreasing thresholds.
-#' @param font_size e.g. "small" or "footnotesize"; NULL keeps the document's.
-#' @param placement float placement, e.g. "htbp", or "H" (needs \\usepackage{float}).
-#' @param standalone TRUE: a complete document that compiles on its own; FALSE: the
-#'   table only, for \\input{} (needs \\usepackage{booktabs, threeparttable}).
-#' @return the LaTeX code (class fevar_latex), invisibly when written to `file`.
-#'
-#' Title, caption, coef_label, dropped_labels and panel names are used as LaTeX,
-#' as you write them (so "$\\beta$" works, and a literal _ or % needs a backslash).
-#' Everything taken from the data or the model is escaped.
+#' @param font_size A LaTeX size such as `"small"`. `NULL`: the document's.
+#' @param placement Float placement, e.g. `"htbp"`.
+#' @param standalone `TRUE`: a complete document that compiles on its own.
+#' @return The LaTeX code (class `fevar_latex`), invisibly when written to `file`.
+#'   Text you pass (title, caption, labels, panel names) is used as LaTeX; names from
+#'   the data and the model are escaped.
+#' @seealso [plot_drops()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' dr <- drop_influential(f, group = "id", k = 2, candidates = 3, name = c("unit", "units"))
+#' latex_drops(dr, title = "Dropping influential units", label = "tab:drops")
+#' latex_drops(dr, file = tempfile(fileext = ".tex"))
 latex_drops <- function(..., file = NULL, title = NULL, caption = NULL, label = NULL,
                         layout = c("rows", "columns"), stats = c("se", "ci", "p", "n"),
                         coef_label = NULL, dropped_labels = NULL, auto_note = is.null(caption),
@@ -144,6 +147,8 @@ latex_drops <- function(..., file = NULL, title = NULL, caption = NULL, label = 
   tex
 }
 
+#' @rdname fevar-methods
+#' @method print fevar_latex
 print.fevar_latex <- function(x, ...) {
   cat(x, "\n", sep = "")
   invisible(x)

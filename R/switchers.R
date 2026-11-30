@@ -1,8 +1,8 @@
 # Switchers: groups that have within variation in x ---------------------------------
 
-#' TRUE for observations whose group (of FE `term`) has variation in x left after
-#' that FE term alone. For a plain FE "a": x is not constant within the group. For
-#' "id[t]": x is not exactly linear in t within the id.
+# TRUE for observations whose group (of FE `term`) has variation in x left after
+# that FE term alone. For a plain FE "a": x is not constant within the group. For
+# "id[t]": x is not exactly linear in t within the id.
 switcher_flag <- function(fit, x, term) {
   fit <- as_fit(fit, x)
   x <- resolve_x(fit, x)
@@ -16,7 +16,20 @@ switcher_flag <- function(fit, x, term) {
   dt$sw
 }
 
-#' For every FE term: how many groups (and observations) have within variation in x.
+#' How many fixed-effect groups have variation in x
+#'
+#' For each fixed-effect term, the groups in which `x` is not fully explained by that
+#' term (not constant within the group; for `id[t]`, not a straight line in `t`). Only
+#' these groups identify the coefficient.
+#'
+#' @inheritParams id_weights
+#' @return A data frame, one row per fixed-effect term: `fe_term`, `groups`,
+#'   `groups_with_variation`, `share_groups`, `obs_in_those_groups`, `share_obs`.
+#'   `NULL` without fixed effects.
+#' @seealso [balance_table()]
+#' @examples
+#' d <- demo_data("sim_concentrated")
+#' switcher_table(fe_fit(d, fe_spec(x = "fert", y = "yield", fe = c("hh", "year"))))
 switcher_table <- function(fit, x = NULL) {
   fit <- as_fit(fit, x)
   x <- resolve_x(fit, x)
@@ -33,9 +46,22 @@ switcher_table <- function(fit, x = NULL) {
   do.call(rbind, rows)
 }
 
-#' Binary x (0/1): treated observations that get a negative weight in the
-#' regression (x~ < 0), as in Jakiela (2021). With TWFE and staggered adoption these
-#' are typically long-treated cells, which then act as controls.
+#' Treated observations with negative weight (binary x)
+#'
+#' For a 0/1 treatment: how many treated observations have a negative residual after
+#' the fixed effects and controls, and so enter the coefficient with a negative
+#' weight (Jakiela 2021). With staggered adoption these are typically observations
+#' treated for a long time.
+#'
+#' @inheritParams id_weights
+#' @return A one-row data frame: `treated_obs`, `treated_negative`,
+#'   `share_treated_negative`, `control_obs`, `control_positive`,
+#'   `negative_weight_mass_treated`. `NULL` if `x` is not 0/1.
+#' @seealso [plot_negative_weights()]
+#' @examples
+#' d <- demo_data("sim_staggered")
+#' f <- fe_fit(d, fe_spec(x = "treat", y = "y", fe = c("unit", "t"), unit = "unit", time = "t"))
+#' negative_weight_share(f)
 negative_weight_share <- function(fit, x = NULL) {
   fit <- as_fit(fit, x)
   x <- resolve_x(fit, x)

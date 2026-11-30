@@ -98,31 +98,45 @@ refit_message <- function(k, seconds_each, what) {
   }
 }
 
-#' Influence of each group (or each observation) on the coefficient of x.
+#' Influence of each group or observation on the coefficient
 #'
-#' @param fit a fit from `fevar()` or `fe_fit()` (with an outcome), or a feols() model.
-#' @param x the coefficient (default: the first variable of interest).
-#' @param group what to group by; NULL = each observation. A column ("product"),
-#'   several columns for their combinations (c("exporter", "year") or
-#'   "exporter^year"), a FE term ("id[t]"), a one-sided formula (~exporter^year), or
-#'   a vector of values, one per data row or per estimation-sample observation.
-#' @param refit how many groups to drop one at a time, refitting the model each
-#'   time, or "all".
-#' @param direction "either": rank by the size of the change in beta;
-#'   "toward_zero": by how far dropping the group moves beta towards zero.
-#' @param name what the groups are called in messages and plots: "firm" or
-#'   c("firm", "firms"). Default: "exporter × year group(s)", "observation(s)".
-#' @param id without `group`: column(s) or values that label the observations
-#'   (added as column `id_label`), instead of their row numbers.
-#' @param missing_as_group rows with a missing group value form the group
-#'   "(missing)". FALSE (default): it is shown but never refit; TRUE: it is treated
-#'   like any other group.
-#' @return a data.frame sorted by influence, one row per group (or observation):
-#'   `weight` (share of the identifying weight), `contribution` (sums to beta over
-#'   all rows), `slope` (contribution / weight), and for the first `refit` rows
-#'   `beta_without`, `change` = beta_without - beta, `change_se` = change / SE(beta)
-#'   and `se_without`. The refit rows come first, sorted by their actual change.
-#'   Attributes: beta, se, x, group, group_name, direction, n_missing.
+#' Splits the coefficient into the contributions of groups (or observations), and
+#' refits the model without the most influential ones to measure how far each moves
+#' it.
+#'
+#' @details
+#' The contributions of all groups sum to the coefficient. Which groups to refit is
+#' decided by how far each would move the coefficient if the residualized x and y
+#' stayed fixed; the refits then give the actual change, since dropping a group also
+#' re-estimates the fixed effects and controls. Rows with a missing group value form
+#' the group `"(missing)"`, listed last and never refit unless
+#' `missing_as_group = TRUE`.
+#'
+#' @inheritParams id_weights
+#' @param group What to group by; `NULL` (default) for single observations. A column
+#'   (`"region"`), several columns for their combinations (`c("region", "year")`,
+#'   `"region^year"` or `~region^year`), a fixed-effect term (`"id[year]"` groups by
+#'   id), or a vector of values, one per data row or one per observation of the
+#'   estimation sample.
+#' @param refit How many of the highest-ranked groups to refit, or `"all"`.
+#' @param direction `"either"`: rank by the size of the change; `"toward_zero"`: by how
+#'   far dropping the group moves the coefficient towards zero.
+#' @param name What to call the groups in messages and plots: `"firm"`, or
+#'   `c("firm", "firms")`.
+#' @param id Without `group`: column(s) or values that label the observations instead
+#'   of their row numbers.
+#' @param missing_as_group Treat the rows with a missing group value as one group that
+#'   can be refit.
+#' @return A data frame sorted by influence, refit rows first: `group` and `n` (or
+#'   `row` for single observations), `weight` (share of the identifying weight),
+#'   `contribution`, `slope` (the group's own residualized slope), and for the refit
+#'   rows `beta_without`, `change`, `change_se` (the change in standard errors of the
+#'   coefficient) and `se_without`.
+#' @seealso [plot_influence()], [drop_influential()], [weight_by_group()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' inf <- influence_table(f, group = "id", refit = 3)
+#' head(inf)
 influence_table <- function(fit, x = NULL, group = NULL, refit = 20, direction = c("either", "toward_zero"),
                             name = NULL, id = NULL, missing_as_group = FALSE) {
   fit <- as_fit(fit, x)
@@ -202,22 +216,35 @@ influence_table <- function(fit, x = NULL, group = NULL, refit = 20, direction =
   out
 }
 
-#' Drop the k most influential groups (or observations) together.
+#' Drop the most influential groups together
 #'
-#' Greedy, with re-ranking: at each step the residualized x and y are recomputed
-#' on the remaining sample, the `candidates` groups that would move beta most are
-#' refit, and the one that moves it most is dropped. "Most" means towards zero
-#' (direction = "toward_zero", the robustness check) or furthest from the
-#' full-sample estimate in either direction ("either"), so the drops never
-#' cancel each other out.
+#' Drops the `k` most influential groups (or observations) one after another,
+#' re-ranking after each drop, and keeps the model after each step. The robustness
+#' check: can a few groups carry the result?
 #'
-#' @param group,name,id,missing_as_group as in influence_table(): what to drop
-#'   (default: single observations), what to call it, and whether rows with a
-#'   missing group value may be dropped as one group.
-#' @return a list of class fevar_drops: `steps` (one row per step: what was
-#'   dropped, observations dropped so far, beta, se, p, change_se from the full
-#'   sample), `dropped` (labels), `rows` (data rows dropped), and `models`: the
-#'   model on the full sample and after each step, for fixest::etable().
+#' @details
+#' At each step the residualized x and y are recomputed on the remaining sample, the
+#' `candidates` highest-ranked groups are refit, and the one that moves the
+#' coefficient most is dropped. For `fevar()` fits the models re-estimate your own
+#' fixest call on each subsample, so they keep your names, clustering and settings.
+#'
+#' @inheritParams influence_table
+#' @param k How many groups to drop.
+#' @param direction `"toward_zero"` (default): drop the groups whose removal moves the
+#'   coefficient most towards zero; `"either"`: furthest from the full-sample
+#'   estimate, in either direction.
+#' @param candidates How many of the highest-ranked groups to refit at each step, or
+#'   `"all"`.
+#' @return A `fevar_drops` object: `steps` (one row per step: `dropped`,
+#'   `obs_dropped`, `n`, `beta`, `se`, `p`, `change`, `change_se`), `dropped`, `rows`
+#'   (the data rows dropped), and `models` (the model on the full sample and after
+#'   each step, for `fixest::etable()`). It prints as a table; [plot_drops()] plots it.
+#' @seealso [plot_drops()], [latex_drops()], [influence_table()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' dr <- drop_influential(f, group = "id", k = 2, candidates = 3)
+#' dr
+#' fixest::etable(dr$models)
 drop_influential <- function(fit, x = NULL, group = NULL, k = 2, direction = c("toward_zero", "either"),
                              candidates = 20, name = NULL, id = NULL, missing_as_group = FALSE) {
   fit <- as_fit(fit, x)
@@ -331,6 +358,8 @@ same_estimate <- function(fit, x, m) {
   is.finite(b) && abs(b - fit$model_coef[[k]]) <= 1e-3 * (if (is.finite(se) && se > 0) se else abs(b) + 1e-12)
 }
 
+#' @rdname fevar-methods
+#' @method print fevar_drops
 print.fevar_drops <- function(x, ...) {
   k <- nrow(x$steps) - 1
   nm <- drops_name(x)
@@ -350,8 +379,17 @@ print.fevar_drops <- function(x, ...) {
   invisible(x)
 }
 
-#' The coefficient without each group, for the rows of influence_table() that were
-#' refit. Line: the full-sample estimate; band: its 95% confidence interval.
+#' Plot the coefficient without each group
+#'
+#' For the rows of [influence_table()] that were refit: the coefficient without each
+#' group, against the full-sample estimate and its 95 percent confidence interval.
+#'
+#' @param inf A table from [influence_table()].
+#' @param top Most groups shown.
+#' @return A ggplot.
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_influence(influence_table(f, group = "id", refit = 3))
 plot_influence <- function(inf, top = 20) {
   b <- attr(inf, "beta")
   se <- attr(inf, "se")
@@ -377,18 +415,25 @@ plot_influence <- function(inf, top = 20) {
     theme_fevar()
 }
 
-#' Coefficient and confidence interval at each step of drop_influential(): the
-#' full sample, then after dropping the most influential groups one after another
-#' (cumulatively). The intervals are those of the models in `$models`, as
-#' confint() and etable() give them (same standard errors; t or normal as fixest
-#' uses for that model). Pass several results to compare them in one plot; name
-#' them to set the legend: plot_drops(observations = dr1, firms = dr2).
+#' Plot the coefficient as the most influential groups are dropped
 #'
-#' @param level confidence level of the intervals.
-#' @param p_values write each step's p-value next to its interval (default:
-#'   for a single result; with several, alternately above and below).
-#' @param labels name what was dropped on the axis (default: for a single
-#'   result with at most 8 steps); otherwise the axis counts the drops.
+#' The coefficient and its confidence interval on the full sample and after each step
+#' of [drop_influential()], with each step's p-value. The intervals are those of the
+#' step's model, as `confint()` and `fixest::etable()` give them.
+#'
+#' @param ... One or more results of [drop_influential()] (up to 4). Name them to set
+#'   the legend: `plot_drops(observations = dr1, firms = dr2)`.
+#' @param level Confidence level of the intervals.
+#' @param p_values Write each step's p-value next to its interval. Default: for a
+#'   single result.
+#' @param labels Name what was dropped on the axis. Default: for a single result with
+#'   up to 8 steps; otherwise the axis counts the drops.
+#' @return A ggplot.
+#' @seealso [latex_drops()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' dr <- drop_influential(f, group = "id", k = 2, candidates = 3)
+#' plot_drops(dr)
 plot_drops <- function(..., level = 0.95, p_values = NULL, labels = NULL) {
   drs <- check_drops(list(...), level, "plot_drops")
   dir_lab <- function(dr) if (dr$direction == "toward_zero") "towards zero" else "either direction"
@@ -449,6 +494,8 @@ plot_drops <- function(..., level = 0.95, p_values = NULL, labels = NULL) {
     theme_fevar()
 }
 
+#' @rdname fevar-methods
+#' @method plot fevar_drops
 plot.fevar_drops <- function(x, ...) plot_drops(x, ...)
 
 # One row per step: estimate, interval, p-value and SE type from the step's model

@@ -2,10 +2,23 @@
 
 ABSORBED_SHARE <- 1e-10
 
-#' Per-variable table: raw SD, SD after FE, share of variance left after FE, and
-#' for variables of interest the identifying SD/share (after FE + controls + other
-#' x). With an outcome: beta, SE and the effect of a 1-SD change measured with the
-#' raw, within and identifying SD (Mummolo & Peterson 2018).
+#' How much variation is left after the fixed effects
+#'
+#' For each variable: its standard deviation and share of variance before and after
+#' the fixed effects; for variables of interest, also the identifying share left after
+#' the fixed effects, controls and other variables of interest. With an outcome, the
+#' coefficient and the effect of a one-SD change on three scales (Mummolo and
+#' Peterson 2018).
+#'
+#' @inheritParams id_weights
+#' @return A data frame, one row per variable: `variable`, `role`, `n`, `mean`,
+#'   `sd_raw`, `sd_within_fe`, `share_left_fe`, `sd_identifying`,
+#'   `share_left_identifying`, `beta`, `se`, `effect_sd_raw`, `effect_sd_within`,
+#'   `effect_sd_identifying`, and `status` (`"ok"`, or why no variation is left).
+#' @seealso [sequential_decomp()], [shapley_decomp()], [plot_raw_vs_resid()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' variance_table(f)
 variance_table <- function(fit) {
   fit <- as_fit(fit)
   d <- fit$data
@@ -59,9 +72,24 @@ other_rhs <- function(fit, var) {
   c(fit$ctrl_q, bt(setdiff(fit$spec$x, var)))
 }
 
-#' Share of variance left as FE terms are added one at a time (in `order`), then
-#' controls and the other variables of interest. The order matters; see
-#' shapley_decomp() for an order-free split.
+#' Share of variance left as the fixed effects are added one at a time
+#'
+#' Adds the fixed-effect terms in `order`, then the controls and other variables of
+#' interest, and gives the share of `var`'s variance left after each step. The order
+#' changes the steps but not the end point; [shapley_decomp()] gives an order-free
+#' split.
+#'
+#' @inheritParams id_weights
+#' @param var Variable to describe: a variable of interest, the outcome or a numeric
+#'   control. Default: the first variable of interest.
+#' @param order Fixed-effect terms in the order to add them. Default: as in the
+#'   specification.
+#' @return A data frame: `step`, `share_left`, and `removed` (the share removed by that
+#'   step).
+#' @seealso [plot_decomp()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' sequential_decomp(f, order = c("period", "id"))
 sequential_decomp <- function(fit, var = NULL, order = NULL) {
   fit <- as_fit(fit, var)
   var <- resolve_x(fit, var, any_var = TRUE)
@@ -81,8 +109,19 @@ sequential_decomp <- function(fit, var = NULL, order = NULL) {
   steps
 }
 
-#' Order-free split of the variance removed (1 - share left) across FE terms and
-#' the controls block: Shapley values over all 2^k orderings. k <= 6 blocks.
+#' Order-free split of the variance removed by each fixed effect
+#'
+#' Splits the share of `var`'s variance that is removed (one minus the share left)
+#' across the fixed-effect terms and the block of controls, averaging over all the
+#' orders in which they could be added (Shapley values). Up to 6 blocks.
+#'
+#' @inheritParams sequential_decomp
+#' @return A data frame: `block`, `contribution` (share of the variance it removes),
+#'   `share_of_removed`.
+#' @seealso [plot_shapley()], [sequential_decomp()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' shapley_decomp(f)
 shapley_decomp <- function(fit, var = NULL) {
   fit <- as_fit(fit, var)
   var <- resolve_x(fit, var, any_var = TRUE)

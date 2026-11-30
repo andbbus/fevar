@@ -1,7 +1,18 @@
 # Reproducible code ---------------------------------------------------------------
 
-#' fixest code that reproduces the sample, the variation-left shares, the
-#' identifying weights and the regression for a spec.
+#' fixest code that reproduces the numbers
+#'
+#' Writes R code, using fixest only, that rebuilds the estimation sample, the shares of
+#' variance left, the identifying weights and the regression of a specification: a
+#' check that does not rely on fevar.
+#'
+#' @param spec A specification from [fe_spec()]; with interactions, `fit$spec` of a
+#'   fit.
+#' @param data_name Name of the data frame in the code.
+#' @param drop_singletons As in [fe_fit()].
+#' @return A character string; print it with `cat()`.
+#' @examples
+#' cat(r_code(fe_spec(x = "fert", y = "yield", fe = c("hh", "year")), "d"))
 r_code <- function(spec, data_name = "df", drop_singletons = TRUE) {
   if (!isTRUE(spec$prepared) && any(grepl(":", spec$x, fixed = TRUE))) {
     stop("For interactions, pass the spec of a fit (fit$spec).", call. = FALSE)
@@ -67,8 +78,19 @@ r_code <- function(spec, data_name = "df", drop_singletons = TRUE) {
   paste(Filter(Negate(is.null), lines), collapse = "\n")
 }
 
-#' One row per estimation-sample observation: ids, raw values, FE-only residuals,
-#' identifying residuals and weights. For the CSV export.
+#' Residuals and weights of each observation
+#'
+#' One row per observation of the estimation sample, to save as a csv file or analyse
+#' elsewhere.
+#'
+#' @inheritParams id_weights
+#' @return A data frame: `row` (the data row), the id columns, and for each variable
+#'   its raw value and its residual after the fixed effects (`_resid_fe`); for each
+#'   variable of interest, its identifying residual (`_resid_identifying`), its
+#'   weight (`_weight`) and the outcome's identifying residual.
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' head(export_table(f))
 export_table <- function(fit) {
   fit <- as_fit(fit)
   d <- fit$data

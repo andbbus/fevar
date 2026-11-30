@@ -26,6 +26,11 @@ After reinstalling, restart R: a session where fevar is already loaded keeps the
 version. From a clone of the repository, `R CMD INSTALL .` installs it and
 `pkgload::load_all()` loads it for development.
 
+**Help.** Every function has a help page: `?fevar` to start, `?drop_influential` and so on.
+`?"fevar-package"` gives an overview by question, and `help(package = "fevar")` lists every page.
+The pages are generated from the comments in `R/` with
+`Rscript -e 'roxygen2::roxygenise(roclets = "rd")'`.
+
 ## Use with a model from your script
 
 ```r

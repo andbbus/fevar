@@ -14,8 +14,25 @@
 # strings first, so a blocked path is refused without touching the filesystem;
 # only paths already outside are resolved (symlinks).
 
-#' The folders fevar refuses to read, list or write on this machine (see the
-#' README, "Blocked paths").
+#' Folders fevar must never read or write
+#'
+#' [read_data()] and [latex_drops()] refuse paths inside these folders, checked as text
+#' before any file is touched. The package names none: each machine sets its own,
+#' combined from the file `blocked_paths` in `tools::R_user_dir("fevar", "config")`
+#' (one path per line, `#` for comments), the option `fevar.blocked_paths`, and the
+#' environment variable `FEVAR_BLOCKED_PATHS` (paths separated by `:`). Any of them can
+#' add a path, none can remove one, and a config file that cannot be read stops with
+#' an error.
+#'
+#' @param path A file or folder path.
+#' @param roots The blocked folders. Default: `blocked_paths()`.
+#' @return `blocked_paths()`: the blocked folders, as absolute paths.
+#'   `refuse_blocked_path()`: the path resolved, invisibly; an error if it is blocked.
+#' @examples
+#' op <- options(fevar.blocked_paths = "/data/confidential")
+#' blocked_paths()
+#' try(refuse_blocked_path("/data/confidential/survey.dta"))
+#' options(op)
 blocked_paths <- function() {
   file <- file.path(tools::R_user_dir("fevar", "config"), "blocked_paths")
   from_file <- character()
@@ -54,8 +71,7 @@ is_blocked <- function(p, roots = blocked_paths()) {
   any(vapply(roots, function(b) identical(p, b) || startsWith(p, paste0(b, "/")), logical(1)))
 }
 
-#' Stop if `path` is in a blocked folder (see blocked_paths()); otherwise return
-#' it resolved (symlinks followed), invisibly.
+#' @rdname blocked_paths
 refuse_blocked_path <- function(path, roots = blocked_paths()) {
   p <- clean_path(path)
   if (is_blocked(p, roots)) stop("Refusing to read from a blocked path (", p, ").", call. = FALSE)
@@ -64,8 +80,22 @@ refuse_blocked_path <- function(path, roots = blocked_paths()) {
   invisible(real)
 }
 
-#' Read a dataset from disk. Supported: csv, tsv, txt, dta, sav, por, sas7bdat,
-#' xlsx, xls, parquet, feather, rds.
+#' Read a dataset from a file
+#'
+#' Reads csv, tsv, txt, Stata `.dta`, SPSS `.sav` and `.por`, SAS `.sas7bdat`, Excel,
+#' parquet and feather (with the arrow package), and `.rds` into a plain data frame
+#' ready for [fe_fit()]. Labelled values and dates become numbers, text columns that
+#' hold only numbers (csv, Excel) become numeric, `.` and `N/A` are missing, and
+#' variable labels are kept in `attr(d, "var_labels")`. Paths in a blocked folder
+#' ([blocked_paths()]) are refused.
+#'
+#' @param path File path.
+#' @param ext File type, if the extension does not say it, e.g. `"csv"`.
+#' @return A data frame.
+#' @examples
+#' path <- tempfile(fileext = ".csv")
+#' write.csv(data.frame(id = 1:3, x = c("1.5", ".", "3")), path, row.names = FALSE)
+#' read_data(path)
 read_data <- function(path, ext = NULL) {
   refuse_blocked_path(path)
   if (!file.exists(path)) stop("File not found: ", path, call. = FALSE)

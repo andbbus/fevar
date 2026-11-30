@@ -16,16 +16,42 @@
 # the identifying weights, contributions and so on are those of the model at its
 # estimate (a local, linearized description). Every refit re-estimates the GLM.
 
-#' Analyse a fixest model estimated in your own script.
+#' Analyse a fixest model from your own script
 #'
-#' @param model a `feols()`, `fepois()` or `feglm()` model (one estimation; no IV).
-#' @param x the coefficient(s) to analyse, named as in `coef(model)`. Default: the
-#'   first coefficient.
-#' @param data the data the model was estimated on. By default it is found from
-#'   the model's call; pass it when that object has since been changed or removed.
-#' @param unit,time optional panel ids (columns of the data), for `plot_heatmap()`
-#'   and `plot_negative_weights()`.
-#' @return a `fevar_fit`. Functions taking `x` accept the coefficient names.
+#' Rebuilds what fixest estimated (outcome, regressors, fixed effects, weights,
+#' offset, standard errors) on the model's own sample, so that every fevar function
+#' can describe the identifying variation of its coefficients. Start here.
+#'
+#' @details
+#' The outcome and regressors are taken as fixest built them (`model.matrix()`), so
+#' `i()`, `log()`, factor dummies, `a:b` and `subset =` carry over. `fevar()` checks
+#' that it gets the model's coefficient and standard error back, and warns if not
+#' (most often fixed effects that did not converge: re-estimate with
+#' `fixef.tol = 1e-10`). For `fepois()` and `feglm()` models the analysis uses the
+#' working response and working weights at the estimate, and every refit
+#' re-estimates the model itself. Not supported: IV, `fenegbin()`, `feols()` with an
+#' offset, and a whole multiple estimation (pass one model, e.g. `m[[2]]`).
+#'
+#' @param model A `feols()`, `fepois()` or `feglm()` model (one estimation).
+#' @param x Coefficient(s) to analyse, named as in `coef(model)`. Default: the first.
+#' @param data The data the model was estimated on. Default: found from the model's
+#'   call; pass it if that object has changed or is gone.
+#' @param unit,time Optional panel id columns, used by [plot_heatmap()] and
+#'   [plot_negative_weights()].
+#' @param tol Convergence tolerance for the fixed effects.
+#' @param max_design_gb Stop if rebuilding the regressors would need more memory than
+#'   this, in GB. Moving a large categorical control into the fixed effects avoids it
+#'   and leaves the coefficient on `x` unchanged.
+#' @return A `fevar_fit` object, accepted by every function of the package. Printing
+#'   it shows the share of variance left for each variable.
+#' @seealso [weight_summary()], [influence_table()], [drop_influential()]; [fe_fit()]
+#'   to start from a dataset instead.
+#' @examples
+#' library(fixest)
+#' m <- feols(y ~ x1 | id + period, base_did, cluster = ~id)
+#' f <- fevar(m)
+#' f
+#' weight_summary(f)
 fevar <- function(model, x = NULL, data = NULL, unit = NULL, time = NULL, tol = 1e-10,
                   max_design_gb = 2) {
   m <- model

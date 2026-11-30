@@ -1,10 +1,24 @@
 # Contributing sample: drop low-weight observations and refit ----------------------
 
-#' Drop observations in increasing order of identifying weight, refit the model,
-#' and find the largest set whose removal moves beta_x and its SE by less than
-#' `tol` (relative). The rest is the "contributing sample" (as in ididvar).
-#' Needs an outcome. Uses a coarse grid, then bisection inside the first failing
-#' interval (the path need not be monotone, so the result is approximate).
+#' How many observations really contribute
+#'
+#' Drops observations in increasing order of identifying weight and refits the model,
+#' to find the largest set whose removal moves the coefficient and its standard error
+#' by less than `tol` (as in the ididvar package). A coarse grid, then bisection; the
+#' result is approximate, since the path need not be monotone. Needs an outcome.
+#'
+#' @inheritParams id_weights
+#' @param tol Largest relative change allowed in the coefficient and its standard
+#'   error (0.05: 5 percent).
+#' @param grid Shares of observations to drop in the first, coarse search.
+#' @return A list: `path` (one row per refit: `k` observations dropped, `beta`, `se`,
+#'   `n`, `ok`, `share_dropped`, `rel_beta`, `rel_se`), `n`, `n_dropped`,
+#'   `n_contributing`, `share_contributing`, `tol`, `beta`, `se`.
+#' @seealso [plot_drop_path()], [drop_influential()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' ct <- contrib_threshold(f)
+#' ct$n_contributing
 contrib_threshold <- function(fit, x = NULL, tol = 0.05,
                               grid = c(0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99)) {
   fit <- as_fit(fit, x)

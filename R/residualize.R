@@ -6,7 +6,24 @@
 #    other variables of interest (Frisch-Waugh-Lovell). Its squared values are the
 #    implicit regression weights (Aronow & Samii 2016; ididvar).
 
-#' Fit everything for one specification on one estimation sample.
+#' Analyse a dataset with a fixed-effects specification
+#'
+#' Builds one estimation sample (complete rows, singletons removed) and residualizes
+#' every variable on the fixed effects, and each variable of interest on the fixed
+#' effects, controls and other variables of interest (Frisch-Waugh-Lovell). Use it
+#' when you have no fixest model; with one, use [fevar()].
+#'
+#' @param data A data frame.
+#' @param spec A specification from [fe_spec()].
+#' @param drop_singletons Remove observations alone in a fixed-effect group,
+#'   repeatedly, as fixest does.
+#' @param tol Convergence tolerance for the fixed effects.
+#' @return A `fevar_fit` object, accepted by every function of the package.
+#' @seealso [fe_spec()], [variance_table()], [compare_specs()]
+#' @examples
+#' d <- demo_data("sim_concentrated")
+#' f <- fe_fit(d, fe_spec(x = "fert", y = "yield", fe = c("hh", "year")))
+#' f
 fe_fit <- function(data, spec, drop_singletons = TRUE, tol = 1e-10) {
   data <- as.data.frame(data)
   check_spec(spec, data)
@@ -90,6 +107,21 @@ spec_vcov <- function(spec) {
   if (!is.null(spec$cluster)) one_sided(spec$cluster) else "hetero"
 }
 
+#' Print and plot fevar objects
+#'
+#' A fit prints the share of variance left for each variable; a specification its
+#' label and variables; a [drop_influential()] result one row per step, and `plot()`
+#' draws it with [plot_drops()]; a [latex_drops()] result prints its LaTeX code.
+#'
+#' @param x An object made by fevar.
+#' @param ... For `plot()`, passed to [plot_drops()]; otherwise ignored.
+#' @return `x`, invisibly; `plot()` returns a ggplot.
+#' @name fevar-methods
+#' @method print fevar_fit
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' print(f)
+#' plot(drop_influential(f, group = "id", k = 1, candidates = 3))
 print.fevar_fit <- function(x, ...) {
   cat("<fevar fit>", x$spec$label, "\n  N =", fmt_int(nrow(x$data)), "\n")
   vt <- variance_table(x)[, c("variable", "share_left_fe", "share_left_identifying", "status")]
@@ -140,7 +172,18 @@ fit_frame <- function(fit, vars) {
   structure(out, class = "data.frame", row.names = c(NA_integer_, -length(fit$rows)))
 }
 
-#' Slope of y-tilde on x-tilde (equals the feols coefficient by FWL).
+#' Slope of the residualized outcome on the residualized x
+#'
+#' By Frisch-Waugh-Lovell this equals the regression coefficient on `x`: a quick
+#' check that the fit reproduces the model.
+#'
+#' @inheritParams id_weights
+#' @return A number; `NA` without an outcome.
+#' @seealso [plot_fwl()]
+#' @examples
+#' m <- fixest::feols(y ~ x1 | id + period, fixest::base_did)
+#' fwl_slope(fevar(m))
+#' coef(m)
 fwl_slope <- function(fit, x = NULL) {
   fit <- as_fit(fit, x)
   x <- resolve_x(fit, x)

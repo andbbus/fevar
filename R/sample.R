@@ -1,8 +1,17 @@
 # Estimation sample --------------------------------------------------------------
 
-#' One estimation sample for everything: rows complete on every variable the
-#' specification uses (and with positive weight), then singletons removed
-#' iteratively by fixest. Returns row indices into `data` and an accounting table.
+#' The estimation sample of a specification
+#'
+#' Rows complete on every variable the specification uses (and with positive
+#' weight), then singletons removed repeatedly. [fe_fit()] uses this one sample for
+#' every number.
+#'
+#' @inheritParams fe_fit
+#' @return A list: `rows` (row numbers in `data`), `accounting` (rows dropped at each
+#'   step), `fe_sizes` (groups per fixed effect) and `drop_singletons`.
+#' @examples
+#' d <- demo_data("sim_concentrated")
+#' estimation_sample(d, fe_spec(x = "fert", y = "yield", fe = c("hh", "year")))$accounting
 estimation_sample <- function(data, spec, drop_singletons = TRUE) {
   data <- as.data.frame(data)
   check_spec(spec, data)

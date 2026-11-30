@@ -43,8 +43,21 @@ pct_axis <- function(v) {
 # Static plots sit in half-width cards: wrap long titles instead of cutting them.
 wrap <- function(s, width = 52) if (is.null(s)) NULL else paste(strwrap(s, width), collapse = "\n")
 
-#' Raw (minus its mean) vs residualized values of one variable, as two stacked
-#' histograms on a shared x axis. mode = "fe" (FE only) or "identifying".
+#' Histograms of a variable before and after residualizing
+#'
+#' The raw values (minus their mean) above and the residualized values below, on the
+#' same scale: how much variation the fixed effects (or the fixed effects and
+#' controls) leave.
+#'
+#' @inheritParams sequential_decomp
+#' @param mode `"fe"`: after the fixed effects only; `"identifying"`: after the fixed
+#'   effects, controls and other variables of interest (variables of interest only).
+#' @param bins Number of histogram bins.
+#' @return A ggplot.
+#' @seealso [variance_table()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_raw_vs_resid(f, mode = "identifying")
 plot_raw_vs_resid <- function(fit, var = NULL, mode = c("fe", "identifying"), bins = 60) {
   mode <- match.arg(mode)
   fit <- as_fit(fit, var)
@@ -68,7 +81,14 @@ plot_raw_vs_resid <- function(fit, var = NULL, mode = c("fe", "identifying"), bi
     theme_fevar()
 }
 
-#' Share of variance left after each step of sequential_decomp().
+#' Plot the share of variance left at each step
+#'
+#' @param steps A table from [sequential_decomp()].
+#' @param var Name of the variable, for the title.
+#' @return A ggplot.
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_decomp(sequential_decomp(f), var = "x1")
 plot_decomp <- function(steps, var = NULL) {
   ggplot2::ggplot(steps, ggplot2::aes(step, share_left)) +
     ggplot2::geom_col(fill = FV$blue, width = 0.6) +
@@ -80,7 +100,14 @@ plot_decomp <- function(steps, var = NULL) {
     theme_fevar()
 }
 
-#' Order-free split of the variance removed (shapley_decomp()).
+#' Plot the order-free split of the variance removed
+#'
+#' @param sh A table from [shapley_decomp()].
+#' @param var Name of the variable, for the title.
+#' @return A ggplot.
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_shapley(shapley_decomp(f), var = "x1")
 plot_shapley <- function(sh, var = NULL) {
   sh$block <- factor(sh$block, levels = rev(sh$block))
   ggplot2::ggplot(sh, ggplot2::aes(contribution, block)) +
@@ -103,8 +130,24 @@ hover_text <- function(fit, idx) {
   do.call(paste, c(parts, sep = "<br>"))
 }
 
-#' Frisch-Waugh-Lovell plot: y-tilde vs x-tilde. Its OLS slope equals beta_x.
-#' add_means puts both axes back on the original scale (shifts, no rescaling).
+#' Frisch-Waugh-Lovell plot
+#'
+#' The residualized outcome against the residualized `x`. The slope of the line is the
+#' regression coefficient, so the plot shows which observations identify it.
+#'
+#' @inheritParams id_weights
+#' @param add_means Shift both axes back to the variables' means (no rescaling).
+#' @param binned Show binned means instead of points. Default: with more than 20,000
+#'   observations.
+#' @param nbins Number of bins for the binned means.
+#' @param max_points Most points drawn; a random sample beyond that.
+#' @param color_by_weight Colour the points by their identifying weight.
+#' @param seed Seed for the random sample of points.
+#' @return A ggplot.
+#' @seealso [fwl_slope()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_fwl(f, color_by_weight = TRUE)
 plot_fwl <- function(fit, x = NULL, add_means = TRUE, binned = NULL, nbins = 20, max_points = 5000,
                      color_by_weight = FALSE, seed = 1) {
   fit <- as_fit(fit, x)
@@ -148,7 +191,18 @@ plot_fwl <- function(fit, x = NULL, add_means = TRUE, binned = NULL, nbins = 20,
   p + ggplot2::geom_abline(intercept = my - b * mx, slope = b, colour = FV$orange, linewidth = 0.9)
 }
 
-#' Share of the identifying weight held by the top share of observations.
+#' Plot how concentrated the identifying weights are
+#'
+#' The share of the identifying weight held by the top share of observations. The
+#' further the curve bows above the diagonal, the fewer observations carry the
+#' estimate.
+#'
+#' @inheritParams id_weights
+#' @return A ggplot.
+#' @seealso [weight_summary()], [lorenz_curve()]
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_lorenz(f)
 plot_lorenz <- function(fit, x = NULL) {
   fit <- as_fit(fit, x)
   x <- resolve_x(fit, x)
@@ -168,7 +222,17 @@ plot_lorenz <- function(fit, x = NULL) {
     ggplot2::coord_equal() + theme_fevar()
 }
 
-#' Weight held by each group (bars) next to its share of observations (ticks).
+#' Plot the weight held by each group
+#'
+#' Each group's share of the identifying weight next to its share of observations.
+#'
+#' @param wg A table from [weight_by_group()].
+#' @param group Name of the grouping, for the title. Default: taken from `wg`.
+#' @param top Most groups shown; the others are summarised in the subtitle.
+#' @return A ggplot.
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_weight_by_group(weight_by_group(f, group = "id"), top = 15)
 plot_weight_by_group <- function(wg, group = NULL, top = 25) {
   group <- group %||% attr(wg, "group_title") %||% "group"
   ng <- nrow(wg)
@@ -199,8 +263,20 @@ plot_weight_by_group <- function(wg, group = NULL, top = 25) {
     theme_fevar()
 }
 
-#' Unit x time grid coloured by the identifying residual (sign: blue below 0, red
-#' above) or by the weight. Shows the `max_units` units with the most weight.
+#' Unit by time grid of the identifying variation
+#'
+#' Each cell is a unit in a period, coloured by the sign of its identifying residual
+#' or by its weight: grey cells add nothing to the estimate. Needs `unit` and `time`
+#' (in [fevar()] or [fe_spec()]).
+#'
+#' @inheritParams id_weights
+#' @param value `"residual"` or `"weight"`.
+#' @param max_units Most units shown: those with the most weight.
+#' @return A ggplot.
+#' @examples
+#' d <- demo_data("sim_concentrated")
+#' f <- fe_fit(d, fe_spec(x = "fert", y = "yield", fe = c("hh", "year"), unit = "hh", time = "year"))
+#' plot_heatmap(f, value = "weight", max_units = 50)
 plot_heatmap <- function(fit, x = NULL, value = c("residual", "weight"), max_units = 150) {
   value <- match.arg(value)
   fit <- as_fit(fit, x)
@@ -241,8 +317,21 @@ plot_heatmap <- function(fit, x = NULL, value = c("residual", "weight"), max_uni
   }
 }
 
-#' Binary x: identifying residual of each observation over time, treated vs not.
-#' Treated cells below zero get negative weight (Jakiela 2021).
+#' Plot the negative weights of a binary treatment
+#'
+#' For a 0/1 `x`: each observation's identifying residual over time, treated and not.
+#' Treated observations below zero enter the coefficient with a negative weight
+#' (Jakiela 2021). Uses `time` if set.
+#'
+#' @inheritParams id_weights
+#' @param max_points Most points drawn; a random sample beyond that.
+#' @param seed Seed for the random sample of points.
+#' @return A ggplot.
+#' @seealso [negative_weight_share()]
+#' @examples
+#' d <- demo_data("sim_staggered")
+#' f <- fe_fit(d, fe_spec(x = "treat", y = "y", fe = c("unit", "t"), unit = "unit", time = "t"))
+#' plot_negative_weights(f)
 plot_negative_weights <- function(fit, x = NULL, max_points = 8000, seed = 1) {
   fit <- as_fit(fit, x)
   x <- resolve_x(fit, x)
@@ -268,7 +357,18 @@ plot_negative_weights <- function(fit, x = NULL, max_points = 8000, seed = 1) {
     theme_fevar()
 }
 
-#' Compare specs on one metric (dot plot; beta shows its confidence interval).
+#' Plot specifications side by side on one measure
+#'
+#' @param cmp A result of [compare_specs()].
+#' @param metric A column of `cmp$table`, e.g. `"share_left_identifying"`, `"eff_n"`,
+#'   or `"beta"` (shown with its confidence interval).
+#' @return A ggplot.
+#' @examples
+#' d <- demo_data("sim_concentrated")
+#' cmp <- compare_specs(d, list(
+#'   year = fe_spec(x = "fert", y = "yield", fe = "year"),
+#'   twfe = fe_spec(x = "fert", y = "yield", fe = c("hh", "year"))))
+#' plot_compare(cmp, "beta")
 plot_compare <- function(cmp, metric = "share_left_identifying") {
   tab <- cmp$table
   labs <- c(share_left_identifying = "Share of variance left (identifying)",
@@ -295,7 +395,20 @@ plot_compare <- function(cmp, metric = "share_left_identifying") {
   p
 }
 
-#' Distribution of the identifying residual under each spec (small multiples).
+#' Plot the identifying variation under each specification
+#'
+#' Histograms of the identifying residual of `x`, one panel per specification.
+#'
+#' @param cmp A result of [compare_specs()].
+#' @param x A variable of interest.
+#' @param bins Number of histogram bins.
+#' @return A ggplot.
+#' @examples
+#' d <- demo_data("sim_concentrated")
+#' cmp <- compare_specs(d, list(
+#'   year = fe_spec(x = "fert", y = "yield", fe = "year"),
+#'   twfe = fe_spec(x = "fert", y = "yield", fe = c("hh", "year"))))
+#' plot_compare_density(cmp, "fert")
 plot_compare_density <- function(cmp, x, bins = 60) {
   r <- cmp$residuals[cmp$residuals$x == x, ]
   ggplot2::ggplot(r, ggplot2::aes(xt)) +
@@ -306,7 +419,16 @@ plot_compare_density <- function(cmp, x, bins = 60) {
     theme_fevar()
 }
 
-#' Relative change in beta and its SE as the lowest-weight observations are dropped.
+#' Plot the coefficient as the lowest-weight observations are dropped
+#'
+#' The relative change in the coefficient and its standard error at each refit of
+#' [contrib_threshold()], with the tolerance band and the contributing sample.
+#'
+#' @param ct A result of [contrib_threshold()].
+#' @return A ggplot.
+#' @examples
+#' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
+#' plot_drop_path(contrib_threshold(f))
 plot_drop_path <- function(ct) {
   p <- ct$path
   long <- rbind(data.frame(share = p$share_dropped, value = p$rel_beta, what = "Coefficient"),

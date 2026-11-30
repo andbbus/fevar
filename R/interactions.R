@@ -42,7 +42,7 @@ norm_term <- function(t) {
   paste(sort(sub("^[ic]\\.", "", gsub("`", "", trimws(strsplit(t, ":", fixed = TRUE)[[1]])))), collapse = ":")
 }
 
-#' Problems with an interaction term for a dataset (empty when fine).
+# Problems with an interaction term for a dataset (empty when fine).
 interaction_problems <- function(term, data) {
   pp <- interaction_parts(term, names(data))
   parts <- pp$var
@@ -116,9 +116,9 @@ interaction_values <- function(data, rec, j) {
   prod * as.numeric(as.character(data[[rec$cat]]) == rec$levels[j])
 }
 
-#' Turn interaction terms among the variables of interest into columns. Returns
-#' list(data, spec): the data with the new columns, the spec with x replaced by
-#' them (spec$x_terms keeps what was typed, spec$interactions the recipes).
+# Turn interaction terms among the variables of interest into columns. Returns
+# list(data, spec): the data with the new columns, the spec with x replaced by
+# them (spec$x_terms keeps what was typed, spec$interactions the recipes).
 prepare_spec <- function(data, spec) {
   if (isTRUE(spec$prepared)) {
     for (rec in spec$interactions) for (j in seq_along(rec$columns)) {
@@ -156,7 +156,7 @@ prepare_spec <- function(data, spec) {
   list(data = data, spec = spec)
 }
 
-#' Readable names for the variables of interest of a (prepared) spec.
+# Readable names for the variables of interest of a (prepared) spec.
 x_labels <- function(spec) {
   lab <- stats::setNames(spec$x, spec$x)
   for (rec in spec$interactions) lab[rec$columns] <- rec$labels

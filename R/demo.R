@@ -1,6 +1,6 @@
 # Demo datasets ----------------------------------------------------------------
 
-#' Names of the built-in demo datasets.
+#' @rdname demo_data
 demo_choices <- function() {
   c("Simulated: x varies within few units" = "sim_concentrated",
     "Simulated: staggered adoption (binary treatment)" = "sim_staggered",
@@ -8,7 +8,19 @@ demo_choices <- function() {
     "fixest::trade (gravity, 4 FE)" = "trade")
 }
 
-#' A demo dataset by name (see demo_choices()).
+#' Demo datasets
+#'
+#' Small datasets to try fevar: `"sim_concentrated"` (500 households over 10 years, in
+#' which fertilizer use varies over time in only 25 households), `"sim_staggered"`
+#' (staggered adoption of a binary treatment, with effects that grow over time), and
+#' `"base_did"` and `"trade"` from fixest.
+#'
+#' @param name Name of the dataset; `demo_choices()` lists them.
+#' @param seed Seed for the simulated datasets.
+#' @return `demo_data()`: a data frame. `demo_choices()`: the names, labelled.
+#' @examples
+#' demo_choices()
+#' head(demo_data("sim_staggered"))
 demo_data <- function(name = "sim_concentrated", seed = 1) {
   switch(name,
     base_did = { e <- new.env(); utils::data("base_did", package = "fixest", envir = e); e$base_did },

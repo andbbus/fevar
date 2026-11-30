@@ -16,10 +16,29 @@ common_rows <- function(data, specs, drop_singletons = TRUE, max_iter = 20) {
   rows
 }
 
-#' Run several specifications and tabulate, for every variable of interest: N,
-#' share of variance left (FE only and identifying), identifying SD, effective N,
-#' largest weight, beta and its CI. `common_sample = TRUE` (default) uses the rows
-#' shared by all specs so differences come from the FE, not from the sample.
+#' Compare specifications side by side
+#'
+#' Fits several specifications and tabulates, for each variable of interest, the share
+#' of variance left, the effective sample and the coefficient. By default on the rows
+#' common to all, so that differences come from the fixed effects, not the sample.
+#'
+#' @param data A data frame.
+#' @param specs A named list of specifications from [fe_spec()].
+#' @param common_sample Use only the rows in every specification's estimation sample.
+#' @param drop_singletons Remove singletons, as in [fe_fit()].
+#' @param level Confidence level of the intervals.
+#' @return A list: `table` (one row per specification and variable: `spec`, `x`, `n`,
+#'   `singletons`, `sd_raw`, `share_left_fe`, `share_left_identifying`,
+#'   `sd_identifying`, `eff_n`, `eff_share`, `max_share`, `n_zero`, `beta`, `se`,
+#'   `ci_lo`, `ci_hi`, `status`), `residuals` (the identifying residuals, for
+#'   [plot_compare_density()]), `common_sample` and `n_common`.
+#' @seealso [plot_compare()], [plot_compare_density()]
+#' @examples
+#' d <- demo_data("sim_concentrated")
+#' cmp <- compare_specs(d, list(
+#'   year = fe_spec(x = "fert", y = "yield", fe = "year"),
+#'   twfe = fe_spec(x = "fert", y = "yield", fe = c("hh", "year"))))
+#' cmp$table[, c("spec", "share_left_identifying", "eff_n", "beta")]
 compare_specs <- function(data, specs, common_sample = TRUE, drop_singletons = TRUE, level = 0.95) {
   data <- as.data.frame(data)
   for (i in seq_along(specs)) {
