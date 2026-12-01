@@ -11,7 +11,7 @@ models for `fixest::etable()` and LaTeX tables.
 | How much variation in x survives the fixed effects? | `fevar()`, `variance_table()`, `sequential_decomp()`, `shapley_decomp()`, `plot_raw_vs_resid()`, `plot_decomp()`, `plot_shapley()` |
 | Which observations identify the coefficient? | `id_weights()`, `weight_summary()`, `lorenz_curve()`, `plot_lorenz()`, `plot_fwl()`, `plot_heatmap()` |
 | Which groups, and whom does the estimate speak for? | `weight_by_group()`, `plot_weight_by_group()`, `switcher_table()`, `balance_table()`, `negative_weight_share()`, `plot_negative_weights()` |
-| Does it survive dropping the most influential groups? | `influence_table()`, `plot_influence()`, `drop_influential()`, `plot_drops()`, `latex_drops()`, `contrib_threshold()`, `plot_drop_path()` |
+| Does it survive dropping the most influential groups? | `influence_table()`, `plot_influence()`, `drop_influential()`, `plot_drops()`, `latex_drops()`, `amip()`, `plot_amip()`, `contrib_threshold()`, `plot_drop_path()` |
 | How does it change across specifications? | `compare_specs()`, `plot_compare()`, `plot_compare_density()` |
 | Reproduce or export | `r_code()` (fixest code for every number), `export_table()` (residuals and weights per observation) |
 
@@ -171,6 +171,28 @@ Several results go in one table, as panels (or column blocks), named by their ar
 are LaTeX as you write them (`$\beta$` works; a literal `_` or `%` needs a backslash); names
 from the data and the model are escaped. The file is overwritten if it exists.
 
+**How many units would change the result (Broderick, Giordano and Meager).**
+`amip(f, x = c("fert", "rain"), group = "village")` counts, for each coefficient, how many
+groups (or observations, without `group`) must be dropped for it to lose significance,
+change sign, or become significant with the opposite sign, by the linear approximation of
+Broderick, Giordano and Meager (the Approximate Maximum Influence Perturbation):
+* Each group's first-order effect on β is computed once from the identifying residuals (no
+  refits), the groups that move β towards zero are sorted, and their effects added up. The
+  counts are where this linear path crosses each threshold, in groups and observations,
+  as numbers and shares of the sample. `$sets` lists the groups dropped, in order.
+* The standard error is held at its full-sample value, and the critical value is the one
+  the model's p-values use (t with fixest's degrees of freedom, or normal). The sign count
+  needs no SE; the two significance counts do not account for how the SE changes as units
+  are dropped.
+* The approximation ignores that the fixed effects and controls are re-estimated without
+  the set, so it can miss in either direction. Each set is refit once (`refit = FALSE` to
+  skip): the printout shows β and p without it, and whether it does cross the threshold.
+  `drop_influential()` gives the exact greedy path.
+* `plot_amip(a)` (or `plot(a)`) draws each coefficient's linear path in units of its
+  full-sample SE, signed to start above zero, with the critical value dashed: the lines
+  cross zero where the sign flips. Several results, e.g. by household and by village, go
+  in separate panels: `plot_amip(households = a1, villages = a2)`.
+
 ## Use with a dataset
 
 Without a model, describe the specification with `fe_spec()` and fit it with `fe_fit()`.
@@ -249,6 +271,13 @@ optional regression weights.
   the model is refit, to find the largest set whose removal moves β and its SE by less
   than the tolerance (default 5%, as in ididvar). This is a grid search followed by
   bisection; the path need not be monotone, so the result is approximate.
+* **Units to change the result** (`amip()`): dropping group g changes β, to first order, by
+  Δ_g = β W_g − C_g = −Σ_{i∈g} ω_i x̃_i ê_i / Σ ω x̃², minus the derivative of β with respect
+  to the group's data weights (Broderick, Giordano and Meager), where W_g and C_g are the
+  group's identifying weight and contribution. With the groups that pull β towards zero
+  sorted by Δ_g, the count for a threshold is the smallest k with
+  sign(β) · (β + Δ_(1) + … + Δ_(k)) / SE₀ below it: c (significance lost), 0 (sign), −c
+  (significant with the opposite sign).
 * **Step-by-step decomposition**: share left as FE terms are added in the chosen order.
   The order changes the steps but not the end point. The **Shapley split** averages over
   all orders (up to 6 blocks, 2^k fits).
@@ -277,7 +306,11 @@ The tests check:
   `feols()` without that group or observation;
 * on trade-style data (exporter × product × year), that every way of writing `group` gives the
   same groups, that what is not one grouping is refused, that missing group values are never
-  refit or dropped unless asked, and the wording of printouts, plots and LaTeX tables.
+  refit or dropped unless asked, and the wording of printouts, plots and LaTeX tables;
+* that `amip()`'s change for each group equals the numerical derivative of β with respect to
+  the group's weights (OLS with two-way FE, with prior weights, and Poisson), that its counts
+  are where the linear path crosses each threshold, that its refits equal `feols()` without
+  the set, and that its critical value reproduces the model's p-values.
 
 ## Related tools (Nov 2026)
 
@@ -286,6 +319,7 @@ The tests check:
 | [fwlplot](https://cran.r-project.org/package=fwlplot) | Residualized scatter with fixest |
 | [ididvar](https://vincentbagilet.github.io/ididvar/) | Identifying-variation weights, effective sample, drop-and-refit |
 | [regweight](https://github.com/ddimmery/regweight) | Aronow–Samii implicit weights |
+| [zaminfluence](https://github.com/rgiordan/zaminfluence) | Broderick–Giordano–Meager robustness metric |
 | [panelView](https://cran.r-project.org/package=panelView) | Treatment / missingness plots of panels |
 | [panelcert](https://github.com/profsms/panelcert) | Leverage concentration, exact tests |
 | [ExPanD](https://cran.r-project.org/package=ExPanDaR) | Shiny panel explorer with FE regressions |
