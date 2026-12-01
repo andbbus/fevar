@@ -17,8 +17,7 @@ DROP_STATS <- c("se", "ci", "p", "change_se", "obs_dropped", "n")
 #'   panels (or column blocks), named by their argument names:
 #'   `latex_drops(Observations = dr1, Firms = dr2)`.
 #' @param file Path of the `.tex` file to write; an existing file is overwritten.
-#'   `NULL`: return the code, which prints in the console. Paths in a blocked folder
-#'   ([blocked_paths()]) are refused.
+#'   `NULL`: return the code, which prints in the console.
 #' @param title Title above the table. `NULL`: a default; `FALSE`: none.
 #' @param caption Note under the table. `NULL`: a default that says how the drops were
 #'   chosen, the standard errors and the interval level. Your text replaces it.
@@ -299,16 +298,10 @@ tex_escape <- function(s) {
   s
 }
 
-# The .tex file's path, checked: its folder exists and is not blocked (blocked_paths()).
+# The .tex file's path, checked: its folder exists.
 check_write_path <- function(file) {
   if (!is.character(file) || length(file) != 1 || !nzchar(file)) stop("file must be a path, e.g. \"tables/drops.tex\".", call. = FALSE)
-  p <- clean_path(file)
-  roots <- blocked_paths()
-  refuse <- function(x) stop("Refusing to write into a blocked path (", x, ").", call. = FALSE)
-  if (is_blocked(p, roots)) refuse(p)
-  dir <- dirname(p)
+  dir <- dirname(path.expand(file))
   if (!dir.exists(dir)) stop("The folder ", dir, " does not exist.", call. = FALSE)
-  real <- file.path(normalizePath(dir), basename(p))
-  if (is_blocked(real, roots)) refuse(real)
-  real
+  file.path(normalizePath(dir), basename(file))
 }

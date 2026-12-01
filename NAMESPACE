@@ -5,7 +5,7 @@ importFrom(data.table, ":=", ".N", ".SD", ".GRP", data.table, as.data.table, set
 importFrom(stats, as.formula, coef, resid, quantile, setNames, sd, complete.cases)
 importFrom(utils, head, write.csv)
 
-export(read_data, demo_data, demo_choices, refuse_blocked_path, blocked_paths)
+export(read_data, demo_data, demo_choices)
 export(fe_spec, parse_fe_terms, spec_label)
 export(estimation_sample, fe_fit, fwl_slope)
 export(variance_table, sequential_decomp, shapley_decomp)

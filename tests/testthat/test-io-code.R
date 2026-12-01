@@ -12,37 +12,6 @@ test_that("read_data reads csv and labelled dta; labelled 0/1 stays numeric", {
   expect_equal(attr(r, "var_labels")[["x"]], "Treated")
 })
 
-test_that("paths inside a blocked folder are refused", {
-  local_blocked()
-  expect_error(refuse_blocked_path("/blocked/share/sub/x.dta"), "Refusing")
-  expect_error(refuse_blocked_path("~/blocked_vault/a/b.dta"), "Refusing")
-  expect_error(read_data("/blocked/share"), "Refusing")
-  expect_silent(refuse_blocked_path(tempfile()))
-})
-
-test_that("blocked paths come from a file, an option and a variable, combined; bad ones fail closed", {
-  file <- local_blocked(paths = "/from/option")
-  expect_equal(blocked_paths(), "/from/option")
-  dir.create(dirname(file), recursive = TRUE)
-  writeLines(c("# a comment", "", "/from/file/", "~/from_home"), file)
-  withr::local_envvar(FEVAR_BLOCKED_PATHS = "/from/env:/from/env2")
-  expect_setequal(blocked_paths(), c("/from/file", clean_path("~/from_home"), "/from/option", "/from/env", "/from/env2"))
-  # No source can remove what another adds.
-  withr::local_options(fevar.blocked_paths = NULL)
-  expect_true("/from/file" %in% blocked_paths())
-  # A relative path, or a file that cannot be read, is an error, not "nothing blocked".
-  writeLines("relative/dir", file)
-  expect_error(blocked_paths(), "absolute or start with ~")
-  unlink(file)
-  dir.create(file)                              # exists, but cannot be read as a file
-  expect_error(blocked_paths(), "Cannot read")
-  expect_error(read_data(tempfile(fileext = ".csv")), "Cannot read")
-  # With nothing set, nothing is blocked.
-  unlink(file, recursive = TRUE)
-  withr::local_envvar(FEVAR_BLOCKED_PATHS = "")
-  expect_equal(blocked_paths(), character())
-})
-
 test_that("generated R code reproduces the fit's numbers", {
   d <- small_panel()
   s <- fe_spec(x = "x", y = "y", controls = "z", fe = c("a", "b"))
@@ -72,34 +41,6 @@ test_that("plots build without error", {
              plot_lorenz(f, "treat"), plot_weight_by_group(weight_by_group(f, "treat", "cohort")),
              plot_heatmap(f, "treat"), plot_heatmap(f, "treat", "weight"), plot_negative_weights(f, "treat"))
   for (p in ps) expect_s3_class(ggplot2::ggplot_build(p), "ggplot_built")
-})
-
-test_that("blocked paths are refused by string, before any filesystem lookup", {
-  local_blocked()
-  expect_equal(clean_path("/a//b/./c/../d/"), "/a/b/d")
-  expect_true(is_blocked(clean_path("/blocked/share/../share/x")))
-  expect_false(is_blocked(clean_path("/blocked/sharex/file.csv")))
-  expect_true(is_blocked(clean_path("~/blocked_vault")))
-  # normalizePath must not be reached for a blocked path (the list is read first:
-  # finding the config folder calls normalizePath("~") itself).
-  roots <- blocked_paths()
-  testthat::local_mocked_bindings(normalizePath = function(...) stop("filesystem touched"), .package = "base")
-  expect_error(refuse_blocked_path("~/blocked_vault/x.dta", roots), "Refusing")
-  expect_error(refuse_blocked_path("/blocked/share/x.dta", roots), "Refusing")
-})
-
-test_that("the paths blocked on this machine are refused (string checks only)", {
-  roots <- blocked_paths()
-  skip_if(length(roots) == 0, "no blocked paths are set on this machine")
-  # Any filesystem access would mean the string check let the path through.
-  touched <- function(...) stop("filesystem touched")
-  testthat::local_mocked_bindings(normalizePath = touched, file.exists = touched, dir.exists = touched,
-                                  .package = "base")
-  for (r in roots) {
-    expect_true(is_blocked(r, roots))
-    expect_true(is_blocked(clean_path(file.path(r, "sub", "x.dta")), roots))
-    expect_error(refuse_blocked_path(file.path(r, "sub", "x.dta"), roots), "Refusing to read from a blocked path")
-  }
 })
 
 test_that("heatmap aggregates several observations per unit x time cell", {

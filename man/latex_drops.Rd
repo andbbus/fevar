@@ -29,8 +29,7 @@ panels (or column blocks), named by their argument names:
 \code{latex_drops(Observations = dr1, Firms = dr2)}.}
 
 \item{file}{Path of the \code{.tex} file to write; an existing file is overwritten.
-\code{NULL}: return the code, which prints in the console. Paths in a blocked folder
-(\code{\link[=blocked_paths]{blocked_paths()}}) are refused.}
+\code{NULL}: return the code, which prints in the console.}
 
 \item{title}{Title above the table. \code{NULL}: a default; \code{FALSE}: none.}
 

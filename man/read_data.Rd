@@ -19,8 +19,7 @@ Reads csv, tsv, txt, Stata \code{.dta}, SPSS \code{.sav} and \code{.por}, SAS \c
 parquet and feather (with the arrow package), and \code{.rds} into a plain data frame
 ready for \code{\link[=fe_fit]{fe_fit()}}. Labelled values and dates become numbers, text columns that
 hold only numbers (csv, Excel) become numeric, \code{.} and \code{N/A} are missing, and
-variable labels are kept in \code{attr(d, "var_labels")}. Paths in a blocked folder
-(\code{\link[=blocked_paths]{blocked_paths()}}) are refused.
+variable labels are kept in \code{attr(d, "var_labels")}.
 }
 \examples{
 path <- tempfile(fileext = ".csv")

@@ -169,8 +169,7 @@ separate step, so changing the table does not re-run the refits. Options:
 Several results go in one table, as panels (or column blocks), named by their arguments:
 `latex_drops(Observations = dr1, Villages = dr2, file = ...)`. Title, caption, labels and panel names
 are LaTeX as you write them (`$\beta$` works; a literal `_` or `%` needs a backslash); names
-from the data and the model are escaped. The file is overwritten if it exists. Paths in a
-blocked folder are refused.
+from the data and the model are escaped. The file is overwritten if it exists.
 
 ## Use with a dataset
 
@@ -218,22 +217,6 @@ them to text on every fit, which takes tens of seconds on a million rows. In csv
 files, text columns that hold only numbers become numeric; `.` (Stata's missing in an
 exported csv), `NA`, `N/A` and empty cells are missing. Semicolon-separated files with
 decimal commas are read by `fread` as usual.
-
-## Blocked paths
-
-Folders fevar must never read or write, such as a share with confidential data. The
-package names none; each machine sets its own, in any of:
-
-* the file `blocked_paths` in `tools::R_user_dir("fevar", "config")` (on Linux
-  `~/.config/R/fevar/blocked_paths`): one path per line, `#` for comments;
-* the option `fevar.blocked_paths` (a character vector), e.g. in `~/.Rprofile`;
-* the environment variable `FEVAR_BLOCKED_PATHS`, paths separated by `:`.
-
-The three are combined: any of them can add a path, none can remove one. Paths must be
-absolute or start with `~`. A blocked folder and everything inside it are refused by
-`read_data()` and `latex_drops(file = )`, checked as text before any file is touched. A
-config file that cannot be read, or holds a relative path, stops with an error instead of
-blocking nothing. `blocked_paths()` shows the list in force.
 
 ## Definitions
 
@@ -286,8 +269,7 @@ The tests check:
 * that absorbed variables are flagged;
 * concentration and switchers on a simulated panel;
 * negative weights under staggered adoption;
-* common-sample comparison, file reading, and that blocked paths are refused as text, from
-  every source, and that a bad config fails closed;
+* common-sample comparison and file reading;
 * that the generated code reproduces the numbers;
 * that `fevar(m)` returns the model's coefficient and SE (feols, fepois with offset and weights, feglm logit, a model from a `csw0()` list; with `i()`, `log(y)`, weights,
   `subset`, `a:b`, varying slopes, `fixef.rm = "none"`), gives the same weights as

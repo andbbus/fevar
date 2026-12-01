@@ -92,7 +92,7 @@ test_that("options: title, caption, stats, labels, columns layout, panels", {
   expect_error(latex_drops(dr, dr2, layout = "columns"), "different full-sample")
 })
 
-test_that("file: written and overwritten; blocked and missing folders are refused", {
+test_that("file: written and overwritten; a missing folder is refused", {
   fx <- drops_fixture()
   out <- tempfile(fileext = ".tex")
   expect_message(res <- latex_drops(fx$dr, file = out), "Wrote")
@@ -100,8 +100,6 @@ test_that("file: written and overwritten; blocked and missing folders are refuse
   expect_equal(paste(readLines(out), collapse = "\n"), unclass(res))
   expect_message(latex_drops(fx$dr, file = out, title = "Again"), "Wrote")
   expect_true(any(grepl("\\caption{Again}", readLines(out), fixed = TRUE)))
-  local_blocked()
-  for (root in blocked_paths()) expect_error(latex_drops(fx$dr, file = file.path(root, "t.tex")), "Refusing to write")
   expect_error(latex_drops(fx$dr, file = file.path(tempdir(), "no_such_dir", "t.tex")), "does not exist")
   expect_error(latex_drops(fx$f), "drop_influential")
 })

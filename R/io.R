@@ -1,93 +1,12 @@
 # Reading data -----------------------------------------------------------------
 
-# Blocked paths ----------------------------------------------------------------
-#
-# Folders fevar must never read, list or write (a confidential data share, say).
-# The package names none: they are set on each machine, outside the code, in
-#   - the file "blocked_paths" in tools::R_user_dir("fevar", "config")
-#     (on Linux ~/.config/R/fevar/blocked_paths), one path per line, # for comments;
-#   - the option fevar.blocked_paths (a character vector);
-#   - the environment variable FEVAR_BLOCKED_PATHS (paths separated by ":").
-# All three are combined: any of them can add a path, none can remove one. A path
-# must be absolute or start with ~. A file that exists but cannot be read, or holds
-# a relative path, is an error: the guard fails closed. Paths are checked as
-# strings first, so a blocked path is refused without touching the filesystem;
-# only paths already outside are resolved (symlinks).
-
-#' Folders fevar must never read or write
-#'
-#' [read_data()] and [latex_drops()] refuse paths inside these folders, checked as text
-#' before any file is touched. The package names none: each machine sets its own,
-#' combined from the file `blocked_paths` in `tools::R_user_dir("fevar", "config")`
-#' (one path per line, `#` for comments), the option `fevar.blocked_paths`, and the
-#' environment variable `FEVAR_BLOCKED_PATHS` (paths separated by `:`). Any of them can
-#' add a path, none can remove one, and a config file that cannot be read stops with
-#' an error.
-#'
-#' @param path A file or folder path.
-#' @param roots The blocked folders. Default: `blocked_paths()`.
-#' @return `blocked_paths()`: the blocked folders, as absolute paths.
-#'   `refuse_blocked_path()`: the path resolved, invisibly; an error if it is blocked.
-#' @examples
-#' op <- options(fevar.blocked_paths = "/data/confidential")
-#' blocked_paths()
-#' try(refuse_blocked_path("/data/confidential/survey.dta"))
-#' options(op)
-blocked_paths <- function() {
-  file <- file.path(tools::R_user_dir("fevar", "config"), "blocked_paths")
-  from_file <- character()
-  if (file.exists(file)) {
-    fail <- function(e) stop("Cannot read fevar's blocked-paths file ", file, ": ", conditionMessage(e), call. = FALSE)
-    from_file <- tryCatch(readLines(file, warn = FALSE), warning = fail, error = fail)
-  }
-  env <- Sys.getenv("FEVAR_BLOCKED_PATHS")
-  p <- trimws(c(from_file, as.character(getOption("fevar.blocked_paths")),
-                if (nzchar(env)) strsplit(env, ":", fixed = TRUE)[[1]]))
-  p <- p[nzchar(p) & !startsWith(p, "#")]
-  bad <- p[!startsWith(p, "/") & !startsWith(p, "~")]
-  if (length(bad)) {
-    stop("Blocked paths must be absolute or start with ~: ", paste(bad, collapse = ", "),
-         " (check ", file, ", the option fevar.blocked_paths and FEVAR_BLOCKED_PATHS).", call. = FALSE)
-  }
-  unique(vapply(p, clean_path, "", USE.NAMES = FALSE))
-}
-
-# Absolute, "." / ".." / "//" resolved, no trailing slash - by string only.
-clean_path <- function(p) {
-  p <- path.expand(p)
-  if (!startsWith(p, "/")) p <- paste0(getwd(), "/", p)
-  parts <- strsplit(p, "/", fixed = TRUE)[[1]]
-  out <- character()
-  for (x in parts) {
-    if (x == "" || x == ".") next
-    if (x == "..") out <- utils::head(out, -1) else out <- c(out, x)
-  }
-  paste0("/", paste(out, collapse = "/"))
-}
-
-# Is the (clean) path `p` one of the blocked folders or inside one? Pass `roots`
-# when checking many paths, to read the list once.
-is_blocked <- function(p, roots = blocked_paths()) {
-  any(vapply(roots, function(b) identical(p, b) || startsWith(p, paste0(b, "/")), logical(1)))
-}
-
-#' @rdname blocked_paths
-refuse_blocked_path <- function(path, roots = blocked_paths()) {
-  p <- clean_path(path)
-  if (is_blocked(p, roots)) stop("Refusing to read from a blocked path (", p, ").", call. = FALSE)
-  real <- normalizePath(p, mustWork = FALSE)
-  if (is_blocked(real, roots)) stop("Refusing to read from a blocked path (", real, ").", call. = FALSE)
-  invisible(real)
-}
-
 #' Read a dataset from a file
 #'
 #' Reads csv, tsv, txt, Stata `.dta`, SPSS `.sav` and `.por`, SAS `.sas7bdat`, Excel,
 #' parquet and feather (with the arrow package), and `.rds` into a plain data frame
 #' ready for [fe_fit()]. Labelled values and dates become numbers, text columns that
 #' hold only numbers (csv, Excel) become numeric, `.` and `N/A` are missing, and
-#' variable labels are kept in `attr(d, "var_labels")`. Paths in a blocked folder
-#' ([blocked_paths()]) are refused.
+#' variable labels are kept in `attr(d, "var_labels")`.
 #'
 #' @param path File path.
 #' @param ext File type, if the extension does not say it, e.g. `"csv"`.
@@ -97,7 +16,6 @@ refuse_blocked_path <- function(path, roots = blocked_paths()) {
 #' write.csv(data.frame(id = 1:3, x = c("1.5", ".", "3")), path, row.names = FALSE)
 #' read_data(path)
 read_data <- function(path, ext = NULL) {
-  refuse_blocked_path(path)
   if (!file.exists(path)) stop("File not found: ", path, call. = FALSE)
   ext <- tolower(ext %||% tools::file_ext(path))
   df <- switch(ext,
