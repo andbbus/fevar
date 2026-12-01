@@ -10,7 +10,7 @@
 #' | How much variation survives the fixed effects? | [variance_table()], [sequential_decomp()], [shapley_decomp()], [plot_raw_vs_resid()] |
 #' | Which observations identify the coefficient? | [id_weights()], [weight_summary()], [plot_lorenz()], [plot_fwl()], [plot_heatmap()] |
 #' | Which groups, and whom does the estimate speak for? | [weight_by_group()], [switcher_table()], [balance_table()], [negative_weight_share()] |
-#' | Does it survive dropping the most influential groups? | [influence_table()], [drop_influential()], [plot_drops()], [latex_drops()], [contrib_threshold()] |
+#' | Does it survive dropping the most influential groups? | [influence_table()], [drop_influential()], [plot_drops()], [latex_drops()], [amip()], [plot_amip()], [contrib_threshold()] |
 #' | How does it change across specifications? | [compare_specs()], [plot_compare()] |
 #' | Reproduce or export | [r_code()], [export_table()] |
 #'

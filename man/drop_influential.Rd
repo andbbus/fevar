@@ -73,5 +73,6 @@ dr
 fixest::etable(dr$models)
 }
 \seealso{
-\code{\link[=plot_drops]{plot_drops()}}, \code{\link[=latex_drops]{latex_drops()}}, \code{\link[=influence_table]{influence_table()}}
+\code{\link[=plot_drops]{plot_drops()}}, \code{\link[=latex_drops]{latex_drops()}}, \code{\link[=influence_table]{influence_table()}}, \code{\link[=amip]{amip()}} for the linear
+approximation (no refits).
 }

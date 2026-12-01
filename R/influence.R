@@ -240,7 +240,8 @@ influence_table <- function(fit, x = NULL, group = NULL, refit = 20, direction =
 #'   `obs_dropped`, `n`, `beta`, `se`, `p`, `change`, `change_se`), `dropped`, `rows`
 #'   (the data rows dropped), and `models` (the model on the full sample and after
 #'   each step, for `fixest::etable()`). It prints as a table; [plot_drops()] plots it.
-#' @seealso [plot_drops()], [latex_drops()], [influence_table()]
+#' @seealso [plot_drops()], [latex_drops()], [influence_table()], [amip()] for the linear
+#'   approximation (no refits).
 #' @examples
 #' f <- fevar(fixest::feols(y ~ x1 | id + period, fixest::base_did, cluster = ~id))
 #' dr <- drop_influential(f, group = "id", k = 2, candidates = 3)
