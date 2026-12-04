@@ -304,3 +304,62 @@ test_that("csw0() quirks: a variable written twice, NAs in a later block with an
   expect_true(same_estimate(f, resolve_x(f, "treat:post"), dr$models[[1]]))
   expect_equal(stats::nobs(dr$models[[1]]), stats::nobs(m))
 })
+
+# feols() with an offset --------------------------------------------------------------
+
+test_that("feols() with an offset: coefficient, SE, influence and drops match feols()", {
+  d <- pois_data()
+  # An offset correlated with x1, so that ignoring it would change the coefficient.
+  d$off <- 3 * log(d$area) + 0.5 * d$x1
+  fml <- y ~ x1 + treat:post | id + period
+  m <- fixest::feols(fml, d, offset = ~off, weights = ~pw, cluster = ~id)
+  b <- coef(m)[["x1"]]
+  expect_gt(abs(b - coef(fixest::feols(fml, d, weights = ~pw))[["x1"]]), 0.1)
+  expect_silent(f <- fevar(m))
+  expect_equal(fwl_slope(f), b, tolerance = 1e-8)
+  expect_equal(beta_se(f, "x1")[["se"]], fixest::se(m)[["x1"]], tolerance = 1e-6)
+  # The outcome is y - offset, and says so; the data's y is untouched.
+  expect_equal(f$data[[f$spec$y]], d$y - d$off, tolerance = 1e-10)
+  expect_equal(var_label(f, f$spec$y), "y minus offset")
+  expect_equal(fit_column(f, "y"), d$y)
+
+  inf <- influence_table(f, group = "id", refit = 2)
+  expect_equal(sum(inf$contribution), b, tolerance = 1e-8)
+  m_g <- fixest::feols(fml, d[d$id != inf$group[1], ], offset = ~off, weights = ~pw, cluster = ~id)
+  expect_equal(inf$beta_without[1], coef(m_g)[["x1"]], tolerance = 1e-7)
+  expect_equal(inf$se_without[1], fixest::se(m_g)[["x1"]], tolerance = 1e-6)
+
+  expect_silent(dr <- drop_influential(f, group = "id", k = 2, candidates = 3))
+  expect_equal(names(coef(dr$models[["Full sample"]])), names(coef(m)))
+  expect_equal(coef(dr$models[["Drop 2"]])[["x1"]], dr$steps$beta[3], tolerance = 1e-7)
+  expect_equal(fixest::se(dr$models[["Drop 2"]])[["x1"]], dr$steps$se[3], tolerance = 1e-6)
+})
+
+test_that("feols() offsets: a vector, no fixed effects, log(y), csw0() and split lists, a NULL offset", {
+  d <- pois_data()
+  d$off <- 3 * log(d$area) + 0.5 * d$x1
+  d$y_pos <- exp(d$y / 10)
+  ok <- function(m, x = "x1") {
+    expect_silent(f <- fevar(m, x = x))
+    expect_equal(fwl_slope(f), coef(m)[[x]], tolerance = 1e-7)
+    f
+  }
+  ok(fixest::feols(y ~ x1 | id, d, offset = d$off))
+  ok(fixest::feols(y ~ x1 + treat, d, offset = ~off))
+  f <- ok(fixest::feols(log(y_pos) ~ x1 | id, d, offset = ~off))
+  expect_equal(var_label(f, f$spec$y), "log(y_pos) minus offset")
+
+  # One model of a list: its own sample, and the stored offset belongs to another.
+  d$age[withr::with_seed(3, sample(nrow(d), 200))] <- NA
+  m <- fixest::feols(y ~ x1 + csw0(treat:post, age) | id + period, d, offset = ~off)[[3]]
+  expect_lt(stats::nobs(m), nrow(d))
+  f <- ok(m)
+  expect_equal(f$data[[f$spec$y]], (d$y - d$off)[fixest::obs(m)], tolerance = 1e-10)
+  dr <- drop_influential(f, group = "id", k = 1, candidates = 3)
+  expect_true(same_estimate(f, "x1", dr$models[[1]]))
+  ok(fixest::feols(y ~ x1 | id + period, d, offset = ~off, split = ~treat)[[1]])
+
+  # offset = o with o = NULL (a wrapper function) is no offset.
+  est <- function(o = NULL) fixest::feols(y ~ x1 | id, d, offset = o)
+  expect_equal(ok(est())$spec$y, "y")
+})

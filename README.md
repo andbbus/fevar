@@ -66,8 +66,10 @@ and say so. Doing it once with `f <- fevar(m)` is faster.
   categorical as a control), `fevar()` stops and suggests moving it into the fixed effects,
   which leaves the coefficient on x unchanged.
 * Works on `feols()`, `fepois()` and `feglm()` models, including one model taken from a
-  `csw0()`/`sw()` list (`fevar(m[[2]])`). Not supported: IV, `fenegbin()`, `feols()` with an
-  offset, and a whole multiple estimation (pass one model).
+  `csw0()`/`sw()` list (`fevar(m[[2]])`). Not supported: IV, `fenegbin()`, and a whole multiple
+  estimation (pass one model).
+* A `feols()` model with an offset is OLS of y − offset, so that difference is the outcome
+  fevar analyses (shown as "y minus offset").
 
 **Poisson and other GLMs.** At its estimate, a Poisson (or other GLM) model is a weighted
 least-squares fit: β is the coefficient of the *working response*
@@ -300,7 +302,7 @@ The tests check:
 * negative weights under staggered adoption;
 * common-sample comparison and file reading;
 * that the generated code reproduces the numbers;
-* that `fevar(m)` returns the model's coefficient and SE (feols, fepois with offset and weights, feglm logit, a model from a `csw0()` list; with `i()`, `log(y)`, weights,
+* that `fevar(m)` returns the model's coefficient and SE (feols and fepois with offset and weights, feglm logit, a model from a `csw0()` list; with `i()`, `log(y)`, weights,
   `subset`, `a:b`, varying slopes, `fixef.rm = "none"`), gives the same weights as
   `fe_fit()` on the same specification, and that `influence_table()` refits equal
   `feols()` without that group or observation;

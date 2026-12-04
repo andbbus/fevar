@@ -7,6 +7,9 @@
 # re-specified by hand, so i(), log(), factor dummies, a:b and subset = all carry
 # over. The result is an ordinary fevar fit: every function works on it.
 #
+# feols() with an offset is OLS of y - offset, so that difference is the outcome
+# of the fit (a column of its own: the data's y stays what it is).
+#
 # Poisson and other GLMs. At convergence, beta is the weighted least-squares
 # coefficient of the working response z = X beta + (y - mu) / mu.eta(eta) on X
 # and the fixed effects, with working weights W = omega mu.eta(eta)^2 / V(mu)
@@ -29,8 +32,9 @@
 #' (most often fixed effects that did not converge: re-estimate with
 #' `fixef.tol = 1e-10`). For `fepois()` and `feglm()` models the analysis uses the
 #' working response and working weights at the estimate, and every refit
-#' re-estimates the model itself. Not supported: IV, `fenegbin()`, `feols()` with an
-#' offset, and a whole multiple estimation (pass one model, e.g. `m[[2]]`).
+#' re-estimates the model itself. For a `feols()` model with an offset, the outcome
+#' analysed is y minus the offset. Not supported: IV, `fenegbin()`, and a whole
+#' multiple estimation (pass one model, e.g. `m[[2]]`).
 #'
 #' @param model A `feols()`, `fepois()` or `feglm()` model (one estimation).
 #' @param x Coefficient(s) to analyse, named as in `coef(model)`. Default: the first.
@@ -65,7 +69,6 @@ fevar <- function(model, x = NULL, data = NULL, unit = NULL, time = NULL, tol = 
   }
   glm <- m$method != "feols"
   if (isTRUE(m$is_iv) || !is.null(m$fml_all$iv)) stop("IV models are not supported.", call. = FALSE)
-  if (!glm && !is.null(m$call$offset)) stop("feols() models with an offset are not supported.", call. = FALSE)
   cf_all <- stats::coef(m)
   cf <- cf_all[names(cf_all) != "(Intercept)"]
   if (!length(cf)) stop("The model has no coefficients.", call. = FALSE)
@@ -122,21 +125,27 @@ fevar <- function(model, x = NULL, data = NULL, unit = NULL, time = NULL, tol = 
   colnames(X_all) <- names(cf_all)
   X <- X_all[, names(cf), drop = FALSE]
 
-  # GLM: working response and working weights at the estimate; the offset is
-  # recovered from the linear predictor (the stored one can belong to another
-  # sample for models taken from a csw()/sw() list).
-  if (glm) {
-    fam <- m$family
+  # The offset is recovered from the linear predictor: the stored one can belong to
+  # another sample for models taken from a csw()/sw() list.
+  has_offset <- !is.null(m$offset)
+  if (glm || has_offset) {
     mu <- as.numeric(m$fitted.values)
     if (length(mu) != n || (!is.null(m$sumFE) && length(m$sumFE) != n) || (!is.null(m$weights) && length(m$weights) != n)) {
       stop("The model's fitted values do not match its ", fmt_int(n), " observations: re-estimate it as a single model.",
            call. = FALSE)
     }
+  }
+  off <- if (has_offset) {
+    (if (glm) m$family$linkfun(mu) else mu) - drop(X_all %*% cf_all) - (m$sumFE %||% 0)
+  } else NULL
+  # GLM: working response and working weights at the estimate. OLS: the outcome is
+  # y - offset.
+  if (glm) {
+    fam <- m$family
     prior <- if (!is.null(m$weights)) as.numeric(m$weights) else NULL
     wk <- glm_working(fam, Y, mu, drop(X %*% cf), prior)
-    off <- if (!is.null(m$call$offset)) {
-      fam$linkfun(mu) - drop(X_all %*% cf_all) - (m$sumFE %||% 0)
-    } else NULL
+  } else if (has_offset) {
+    Y <- Y - off
   }
   rm(X_all)
 
@@ -156,9 +165,12 @@ fevar <- function(model, x = NULL, data = NULL, unit = NULL, time = NULL, tol = 
   y_name <- deparse1(m$fml_all$linear[[2]])
   public <- c(y_name, names(cf))
   ok <- make.names(public) == public & !grepl(":", public, fixed = TRUE) & !(public %in% id_cols)
+  y_diff <- !glm && has_offset            # the outcome is y - offset, not the data's y
+  if (y_diff) ok[1] <- FALSE
   safe <- public
   cand <- gsub(":", "_x_", gsub("::", "_", public[!ok], fixed = TRUE), fixed = TRUE)
   cand <- make.names(gsub("^_+|_+$", "", gsub("[^A-Za-z0-9_.]+", "_", cand)))
+  if (y_diff) cand[1] <- paste0(cand[1], "_minus_offset")
   taken <- c(id_cols, public[ok])
   safe[!ok] <- utils::tail(make.unique(c(taken, cand), sep = "_"), length(cand))
   extra <- utils::tail(make.unique(c(taken, safe, "model_weights", paste0(safe[1], "_working"),
@@ -193,6 +205,7 @@ fevar <- function(model, x = NULL, data = NULL, unit = NULL, time = NULL, tol = 
                   unit = unit, time = time, label = paste("Your model:", trimws(model_txt)))
   spec$aliases <- stats::setNames(safe, public)
   spec$labels <- stats::setNames(public, safe)
+  if (y_diff) spec$labels[[safe[1]]] <- paste(y_name, "minus offset")
   if (glm) {
     spec$labels[[extra[2]]] <- paste(y_name, "(working response)")
     spec$glm <- list(method = m$method, family = fam, y = safe[1], prior_w = w_name,

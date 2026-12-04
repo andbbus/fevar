@@ -47,8 +47,9 @@ that it gets the model's coefficient and standard error back, and warns if not
 (most often fixed effects that did not converge: re-estimate with
 \code{fixef.tol = 1e-10}). For \code{fepois()} and \code{feglm()} models the analysis uses the
 working response and working weights at the estimate, and every refit
-re-estimates the model itself. Not supported: IV, \code{fenegbin()}, \code{feols()} with an
-offset, and a whole multiple estimation (pass one model, e.g. \code{m[[2]]}).
+re-estimates the model itself. For a \code{feols()} model with an offset, the outcome
+analysed is y minus the offset. Not supported: IV, \code{fenegbin()}, and a whole
+multiple estimation (pass one model, e.g. \code{m[[2]]}).
 }
 \examples{
 library(fixest)
